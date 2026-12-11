@@ -171,9 +171,7 @@
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Quick Period:</span>
             <button type="button" data-preset="nov2026" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Nov 2026</button>
             <button type="button" data-preset="dec2026" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Dec 2026</button>
-            <button type="button" data-preset="last30" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Last 30d</button>
-            <button type="button" data-preset="last60" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Last 60d</button>
-            <button type="button" data-preset="all" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Full Range</button>
+            <button type="button" data-preset="all" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">All Dates</button>
           </div>
         </div>
       </div>
@@ -578,7 +576,7 @@
       }
 
       if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
-        return buildIsoFromParts(raw.getFullYear(), raw.getMonth() + 1, raw.getDate());
+        return buildIsoFromParts(raw.getUTCFullYear(), raw.getUTCMonth() + 1, raw.getUTCDate());
       }
 
       const s = String(raw).trim();
@@ -647,7 +645,7 @@
      * spaces, and trailing UOM/unit suffixes (e.g. "6646.138 MT", "1,250.50")
      * while preserving full decimal precision.
      */
-    function num(val, fallback = 0) {
+    function parseNum(val, fallback = 0) {
       if (val === null || val === undefined || val === '') return fallback;
       if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
       const cleaned = String(val)
@@ -660,6 +658,10 @@
       if (Number.isFinite(parsed)) return parsed;
       const flt = parseFloat(cleaned);
       return Number.isFinite(flt) ? flt : fallback;
+    }
+
+    function num(val, fallback = 0) {
+      return parseNum(val, fallback);
     }
 
     function getRowField(row, candidates, fallback = '') {
@@ -752,11 +754,10 @@
           if (wLabeled) width = wLabeled[1];
           if (lLabeled) length = lLabeled[1];
 
-          if (width === '-' || length === '-') {
-            const numsDesc = [...desc.matchAll(/\b(\d{3,5}(?:\.\d+)?)\b/g)].map(m => m[1]);
-            if (width === '-' && numsDesc[0]) width = numsDesc[0];
-            if (length === '-' && numsDesc[1]) length = numsDesc[1];
-          }
+          const randomTokens = [...desc.matchAll(/\b(\d{3,5}(?:\.\d+)?)\b/g)].map(m => m[1]);
+          if (width === '-' && randomTokens[0]) width = randomTokens[0];
+          if (length === '-' && randomTokens[1]) length = randomTokens[1];
+
           if ((width === '-' || length === '-') && dimPairMat) {
             if (width === '-') width = dimPairMat[1];
             if (length === '-') length = dimPairMat[2];
@@ -789,7 +790,7 @@
         const matDesc = getRowField(row, ['MATERIAL DESCRIPTION', 'Material Description', 'material_description']);
         const desc = getRowField(row, ['DESCRIPTION', 'Description', 'description']);
         const matCode = getRowField(row, ['MATERIAL CODE', 'Material Code', 'material_code'], '-');
-        const pQty = num(getRowField(row, ['P QUANTITY', 'P Quantity', 'PQty', 'Qty', 'p_quantity']), 0);
+        const pQty = parseNum(getRowField(row, ['P QUANTITY', 'P Quantity', 'PQty', 'Qty', 'p_quantity']), 0);
 
         if (!invoiceNo && !vendorName && !matDesc && pQty === 0) return;
 
@@ -801,7 +802,6 @@
         const salesOrderNo = getRowField(row, ['SALES ORDER NO', 'Sales Order No', 'SalesOrderNo', 'sales_order_no'], '-') || '-';
         const loadingAdviceNo = getRowField(row, ['LOADING ADVICE NO', 'Loading Advice No', 'loading_advice_no'], '-') || '-';
 
-        // Normalized uppercase trimmed customer key so case/extra spaces match cleanly
         const customerName = (vendorName || 'UNSPECIFIED').trim().replace(/\s+/g, ' ');
         const customerKey = customerName.toUpperCase();
 
@@ -811,7 +811,7 @@
         const lrNo = getRowField(row, ['LR NO', 'LR No', 'lr_no'], '-') || '-';
 
         const freightType = (getRowField(row, ['FREIGHT TYPE', 'Freight Type', 'freight_type'], '') || '').toUpperCase().trim();
-        const freightRate = num(getRowField(row, ['FREIGHT RATE', 'Freight Rate', 'freight_rate']), 0);
+        const freightRate = parseNum(getRowField(row, ['FREIGHT RATE', 'Freight Rate', 'freight_rate']), 0);
         const freightUnit = (getRowField(row, ['FREIGHT UNIT', 'Freight Unit', 'freight_unit'], '') || '').toUpperCase().trim();
         const freightBasis = `${freightType} ${freightUnit}`.trim();
 
@@ -822,17 +822,18 @@
           freightAmount = freightRate;
         }
 
-        const rate = num(getRowField(row, ['RATE', 'Rate', 'rate']), 0);
+        const rate = parseNum(getRowField(row, ['RATE', 'Rate', 'rate']), 0);
         const rawAmt = getRowField(row, ['AMOUNT', 'Amount', 'amount'], '');
-        const amount = rawAmt !== '' ? num(rawAmt, 0) : (pQty * rate);
+        const amount = rawAmt !== '' ? parseNum(rawAmt, 0) : (pQty * rate);
 
-        const cgst = num(getRowField(row, ['CGST', 'Cgst', 'cgst']), 0);
-        const sgst = num(getRowField(row, ['SGST', 'Sgst', 'sgst']), 0);
-        const igst = num(getRowField(row, ['IGST', 'Igst', 'igst']), 0);
-        const tcs = num(getRowField(row, ['TCS', 'Tcs', 'tcs']), 0);
-        const otherAmount = num(getRowField(row, ['OTHERAMOUNT', 'OTHER AMOUNT', 'Other Amount', 'other_amount']), 0);
+        const cgst = parseNum(getRowField(row, ['CGST', 'Cgst', 'cgst']), 0);
+        const sgst = parseNum(getRowField(row, ['SGST', 'Sgst', 'sgst']), 0);
+        const igst = parseNum(getRowField(row, ['IGST', 'Igst', 'igst']), 0);
+        const tcs = parseNum(getRowField(row, ['TCS', 'Tcs', 'tcs']), 0);
+        const otherAmount = parseNum(getRowField(row, ['OTHERAMOUNT', 'OTHER AMOUNT', 'Other Amount', 'other_amount']), 0);
 
         const rawTotal = getRowField(row, ['TOTALAMOUNT', 'TOTAL AMOUNT', 'Total Amount', 'total_amount'], '');
+        const totalAmount = rawTotal !== '' ? parseNum(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
         const totalAmount = rawTotal !== '' ? num(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
 
         const bifurcated = bifurcateMaterialDescription(matDesc, desc, matCode);
@@ -1211,8 +1212,6 @@
 
     function applyPeriodPreset(preset) {
       if (!allErpRows.length) return;
-      const refIso = latestDatasetDateIso || new Date().toISOString().slice(0, 10);
-      const refMs = parseIsoDayUtcMs(refIso);
 
       if (preset === 'nov2026') {
         setDateField('filterFromDate', '2026-11-01');
@@ -1220,14 +1219,6 @@
       } else if (preset === 'dec2026') {
         setDateField('filterFromDate', '2026-12-01');
         setDateField('filterToDate', '2026-12-31');
-      } else if (preset === 'last30' && Number.isFinite(refMs)) {
-        const startIso = new Date(refMs - 30 * 86400000).toISOString().slice(0, 10);
-        setDateField('filterFromDate', startIso);
-        setDateField('filterToDate', refIso);
-      } else if (preset === 'last60' && Number.isFinite(refMs)) {
-        const startIso = new Date(refMs - 60 * 86400000).toISOString().slice(0, 10);
-        setDateField('filterFromDate', startIso);
-        setDateField('filterToDate', refIso);
       } else {
         setDateField('filterFromDate', earliestDatasetDateIso);
         setDateField('filterToDate', latestDatasetDateIso);
@@ -1586,15 +1577,29 @@
         el.textContent = formatDisplayDate(refIso);
       });
 
+      const isNonCanceled = (r) =>
+        !/\bCANCELED?\b/.test(String(r.status || '').toUpperCase()) &&
+        !/\bCANCELED?\b/.test(String(r.voucherStatus || '').toUpperCase());
+
       const globalLastInvByCust = new Map();
       const globalCustDisplayName = new Map();
       const globalOrders60dByCust = new Map();
+      const globalTotalOrdersByCust = new Map();
 
       allErpRows.forEach(r => {
-        if (!r.customerKey) return;
+        if (!r.customerKey || !isNonCanceled(r)) return;
         if (!globalCustDisplayName.has(r.customerKey) && r.vendorName) {
           globalCustDisplayName.set(r.customerKey, r.vendorName);
         }
+
+        const orderId = (r.invoiceNo && r.invoiceNo !== '-') ? r.invoiceNo : (r.salesOrderNo && r.salesOrderNo !== '-' ? r.salesOrderNo : '');
+        if (orderId) {
+          if (!globalTotalOrdersByCust.has(r.customerKey)) {
+            globalTotalOrdersByCust.set(r.customerKey, new Set());
+          }
+          globalTotalOrdersByCust.get(r.customerKey).add(orderId);
+        }
+
         if (r.invoiceDate) {
           const prev = globalLastInvByCust.get(r.customerKey);
           if (!prev || r.invoiceDate > prev) {
@@ -1607,8 +1612,7 @@
               if (!globalOrders60dByCust.has(r.customerKey)) {
                 globalOrders60dByCust.set(r.customerKey, new Set());
               }
-              const orderId = (r.invoiceNo && r.invoiceNo !== '-') ? r.invoiceNo : r.salesOrderNo;
-              if (orderId && orderId !== '-') {
+              if (orderId) {
                 globalOrders60dByCust.get(r.customerKey).add(orderId);
               }
             }
@@ -1690,8 +1694,9 @@
         }
 
         const global60Set = globalOrders60dByCust.get(c.customerKey);
+        const globalTotalSet = globalTotalOrdersByCust.get(c.customerKey);
         const orders60Days = global60Set ? global60Set.size : c.invoices60Days.size;
-        const totalOrder = c.invoices.size;
+        const totalOrder = globalTotalSet ? globalTotalSet.size : c.invoices.size;
         if (orders60Days <= maxFreqAllowed) {
           lowFreqArr.push({
             customerName: c.customerName,
@@ -2141,7 +2146,7 @@
       reader.onload = (e) => {
         try {
           const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: 'array', cellDates: false });
+          const wb = XLSX.read(data, { type: 'array', cellDates: true });
           const erpSheetName = wb.SheetNames.find(n => n.trim().toUpperCase() === 'ERP') || wb.SheetNames[0];
           const rows = XLSX.utils.sheet_to_json(wb.Sheets[erpSheetName], { defval: '' });
           applyDataset(rows, `${file.name} (${erpSheetName})`);
