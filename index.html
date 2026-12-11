@@ -834,7 +834,6 @@
 
         const rawTotal = getRowField(row, ['TOTALAMOUNT', 'TOTAL AMOUNT', 'Total Amount', 'total_amount'], '');
         const totalAmount = rawTotal !== '' ? parseNum(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
-        const totalAmount = rawTotal !== '' ? num(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
 
         const bifurcated = bifurcateMaterialDescription(matDesc, desc, matCode);
 
