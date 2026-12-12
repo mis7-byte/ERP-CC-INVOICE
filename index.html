@@ -59,8 +59,8 @@
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
 
-  <!-- TOP NAVIGATION & FILTER HEADER -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+  <!-- TOP NAVIGATION & FILTER HEADER (UNFROZEN / NORMAL FLOW) -->
+  <header class="bg-white border-b border-slate-200 shadow-2xs">
     <div class="max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-8 py-3.5 space-y-3">
 
       <!-- Title & Actions Row -->
@@ -463,7 +463,7 @@
             <h2 class="text-base font-bold text-slate-900">ERP Sales Invoice Line Items (Bifurcated Specs)</h2>
             <span id="lineItemsCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 tabular-nums">0</span>
           </div>
-          <p class="text-xs text-slate-500">Showing parsed Category, Grade, Thickness, Width, and Length alongside ERP invoice &amp; freight metrics.</p>
+          <p class="text-xs text-slate-500">Showing bifurcated Category, Grade, Thickness, Width, and Length alongside ERP invoice &amp; freight metrics.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 no-print">
           <label for="linePageSizeSelect" class="text-xs font-semibold text-slate-600">Rows:</label>
@@ -519,23 +519,23 @@
 
   <footer class="border-t border-slate-200 bg-white py-4 px-4 sm:px-8 mt-8">
     <div class="max-w-[1800px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-      <span>Ironmart ERP Sales Invoice Dashboard &bull; Live Google Sheet ERP Tab</span>
+      <span>Ironmart ERP Sales Invoice Dashboard &bull; Tab: ERP</span>
       <span id="footerSummary">Ready</span>
     </div>
   </footer>
 
   <script>
     // =========================================================================
-    // 1. GOOGLE SHEET LIVE CSV CONFIGURATION (NO SAMPLE DATA, NO URL INPUT)
+    // 1. ERP DATA FEED CONFIGURATION (NO SAMPLE DATA, NO URL INPUT)
     // =========================================================================
-    const ERP_SHEET_CONFIG = {
+    const ERP_FEED_CONFIG = {
       spreadsheetId: '12jThz1IKl4s6qBLcNG084fu811S6PnQx8qH2_L9H2Dw',
       sheetName: 'ERP',
       gid: 0,
-      getGvizCsvUrl() {
+      getPrimaryCsvUrl() {
         return `https://docs.google.com/spreadsheets/d/${this.spreadsheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(this.sheetName)}&gid=${this.gid}`;
       },
-      getExportCsvUrl() {
+      getSecondaryCsvUrl() {
         return `https://docs.google.com/spreadsheets/d/${this.spreadsheetId}/export?format=csv&gid=${this.gid}`;
       }
     };
@@ -564,12 +564,11 @@
     /**
      * Parses ERP date values strictly into YYYY-MM-DD (or '' if invalid/empty).
      * Prioritizes DD-MM-YYYY and DD/MM/YYYY first so values like "19-11-2026"
-     * and "01/11/2026" are never misread by JS Date or MM/DD ambiguity.
+     * and "01/11/2026" are never misread.
      */
     function parseDateISO(raw) {
       if (raw === null || raw === undefined || raw === '') return '';
 
-      // Excel / Sheets numeric serial date
       if (typeof raw === 'number' && Number.isFinite(raw) && raw > 20000) {
         const dt = new Date(Math.round((raw - 25569) * 86400 * 1000));
         return buildIsoFromParts(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
@@ -582,7 +581,6 @@
       const s = String(raw).trim();
       if (!s || s === '-' || s.toUpperCase() === 'NA' || s.toUpperCase() === 'N/A') return '';
 
-      // 1) Named month: DD-MMM-YYYY or DD/MMM/YYYY or DD MMM YYYY
       const mNamed = s.match(/^(\d{1,2})[\s\-/.]+([A-Za-z]+)[\s\-/.]+(\d{4})/);
       if (mNamed) {
         const day = parseInt(mNamed[1], 10);
@@ -593,25 +591,20 @@
         }
       }
 
-      // 2) ISO YYYY-MM-DD or YYYY/MM/DD
       const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s|$|T)/);
       if (mIso) {
         return buildIsoFromParts(parseInt(mIso[1], 10), parseInt(mIso[2], 10), parseInt(mIso[3], 10));
       }
 
-      // 3) Day-Month-Year (DD-MM-YYYY or DD/MM/YYYY or DD.MM.YYYY) FIRST
       const mDmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s|$|T)/);
       if (mDmy) {
         const first = parseInt(mDmy[1], 10);
         const second = parseInt(mDmy[2], 10);
         const year = parseInt(mDmy[3], 10);
 
-        // Standard Indian/UK: first is Day (1..31), second is Month (1..12)
         if (first >= 1 && first <= 31 && second >= 1 && second <= 12) {
           return buildIsoFromParts(year, second, first);
         }
-        // Only if first > 12 (impossible month) and second is 1..12 and first is 1..31 already handled;
-        // if first is 1..12 and second > 12 (impossible month), treat second as Day and first as Month
         if (first >= 1 && first <= 12 && second >= 1 && second <= 31) {
           return buildIsoFromParts(year, first, second);
         }
@@ -640,11 +633,6 @@
       return buildIsoFromParts(parseInt(m[3], 10), parseInt(m[2], 10), parseInt(m[1], 10));
     }
 
-    /**
-     * Parses numeric strings cleanly, stripping commas, currency symbols,
-     * spaces, and trailing UOM/unit suffixes (e.g. "6646.138 MT", "1,250.50")
-     * while preserving full decimal precision.
-     */
     function parseNum(val, fallback = 0) {
       if (val === null || val === undefined || val === '') return fallback;
       if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
@@ -658,10 +646,6 @@
       if (Number.isFinite(parsed)) return parsed;
       const flt = parseFloat(cleaned);
       return Number.isFinite(flt) ? flt : fallback;
-    }
-
-    function num(val, fallback = 0) {
-      return parseNum(val, fallback);
     }
 
     function getRowField(row, candidates, fallback = '') {
@@ -782,6 +766,40 @@
       return { category, grade, thickness, width, length };
     }
 
+    /**
+     * Uses pre-bifurcated Category, Grade, Thickness, Width, and Length columns
+     * from the sheet when present, and falls back to bifurcateMaterialDescription().
+     */
+    function resolveBifurcatedFields(row, matDesc, desc, matCode) {
+      const parsed = bifurcateMaterialDescription(matDesc, desc, matCode);
+
+      const rawCategory = getRowField(row, ['Category', 'CATEGORY', 'Material Category', 'MATERIAL CATEGORY']);
+      const rawGrade = getRowField(row, ['Grade', 'GRADE', 'Material Grade', 'MATERIAL GRADE']);
+      const rawThickness = getRowField(row, ['Thickness', 'THICKNESS', 'Thick', 'THICK']);
+      const rawWidth = getRowField(row, ['Width', 'WIDTH']);
+      const rawLength = getRowField(row, ['Length', 'LENGTH']);
+
+      const cleanThick = rawThickness
+        ? rawThickness.toUpperCase().replace(/\s+/g, '')
+        : parsed.thickness;
+
+      const cleanWidth = rawWidth
+        ? rawWidth.toUpperCase().replace(/MM$/i, '').trim() || '-'
+        : parsed.width;
+
+      const cleanLength = rawLength
+        ? rawLength.toUpperCase().replace(/MM$/i, '').trim() || '-'
+        : parsed.length;
+
+      return {
+        category: rawCategory ? rawCategory.toUpperCase().replace(/\s+/g, ' ').trim() : parsed.category,
+        grade: rawGrade ? rawGrade.toUpperCase().replace(/\s+/g, '').trim() : parsed.grade,
+        thickness: cleanThick,
+        width: cleanWidth,
+        length: cleanLength
+      };
+    }
+
     function normalizeErpRows(rawRows) {
       const normalized = [];
       rawRows.forEach((row, idx) => {
@@ -835,7 +853,7 @@
         const rawTotal = getRowField(row, ['TOTALAMOUNT', 'TOTAL AMOUNT', 'Total Amount', 'total_amount'], '');
         const totalAmount = rawTotal !== '' ? parseNum(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
 
-        const bifurcated = bifurcateMaterialDescription(matDesc, desc, matCode);
+        const bifurcated = resolveBifurcatedFields(row, matDesc, desc, matCode);
 
         normalized.push({
           rowId: idx + 1,
@@ -1227,7 +1245,6 @@
       renderDashboard();
     }
 
-    // Cross-filtering helpers
     function toggleCrossFilter(dim, val) {
       if (!dim || val === undefined || val === null || String(val).trim() === '') return;
       const v = String(val);
@@ -1342,11 +1359,6 @@
       renderDashboard();
     }
 
-    /**
-     * Strictly filters rows by From Date (dF) and To Date (dT) in YYYY-MM-DD format.
-     * When a date filter is active, rows without a valid invoiceDate are excluded
-     * so dated period totals (like November 2026: 01/11/2026 to 30/11/2026) are exact.
-     */
     function getFilteredRows() {
       const dF = document.getElementById('filterFromDate').value || parseDmyInputToISO(document.getElementById('filterFromDateText').value);
       const dT = document.getElementById('filterToDate').value || parseDmyInputToISO(document.getElementById('filterToDateText').value);
@@ -1560,13 +1572,6 @@
       return formatDisplayDate(new Date().toISOString().slice(0, 10)).replace(/\//g, '-');
     }
 
-    /**
-     * Computes:
-     * - refIso: max valid invoiceDate across allErpRows (fallback latestDatasetDateIso)
-     * - globalLastInvByCust: most recent valid invoiceDate per customerKey across allErpRows
-     * - globalInvoices60dByCust: distinct orders in [refIso - 60d, refIso] across allErpRows
-     * - daysSinceLastInvoice: Math.max(0, Math.round((parseIsoDayUtcMs(refIso) - parseIsoDayUtcMs(lastInv)) / 86400000))
-     */
     function renderRetentionAndFrequencyTables(rows) {
       const refIso = latestDatasetDateIso || new Date().toISOString().slice(0, 10);
       const refMs = parseIsoDayUtcMs(refIso);
@@ -2069,7 +2074,7 @@
     }
 
     // =========================================================================
-    // 8. DATA LOADING (GOOGLE SHEET ERP TAB WITH GID=0 FALLBACK & FILE UPLOAD)
+    // 8. DATA LOADING (ERP TAB WITH GID=0 FALLBACK & FILE UPLOAD)
     // =========================================================================
     function applyDataset(rawRows, sourceLabel) {
       const parsed = normalizeErpRows(rawRows);
@@ -2093,7 +2098,7 @@
 
     async function fetchCsvWithFallback() {
       const cacheBust = `&_ts=${Date.now()}`;
-      const primaryUrl = `${ERP_SHEET_CONFIG.getGvizCsvUrl()}${cacheBust}`;
+      const primaryUrl = `${ERP_FEED_CONFIG.getPrimaryCsvUrl()}${cacheBust}`;
       try {
         const resp = await fetch(primaryUrl, { cache: 'no-store' });
         if (resp.ok) {
@@ -2106,14 +2111,14 @@
         // Fallback to export endpoint below
       }
 
-      const fallbackUrl = `${ERP_SHEET_CONFIG.getExportCsvUrl()}${cacheBust}`;
+      const fallbackUrl = `${ERP_FEED_CONFIG.getSecondaryCsvUrl()}${cacheBust}`;
       const resp2 = await fetch(fallbackUrl, { cache: 'no-store' });
       if (!resp2.ok) {
-        throw new Error(`Google Sheet fetch failed (HTTP ${resp2.status}). Ensure sharing is set to "Anyone with the link can view".`);
+        throw new Error(`Data sync failed (HTTP ${resp2.status}). Verify link sharing is set to "Anyone with the link can view".`);
       }
       const text2 = await resp2.text();
       if (text2.trim().startsWith('<!DOCTYPE html') || text2.includes('accounts.google.com')) {
-        throw new Error('Google Sheet requires Viewer permission ("Anyone with the link can view").');
+        throw new Error('Data source requires Viewer permission ("Anyone with the link can view").');
       }
       return text2;
     }
@@ -2127,8 +2132,8 @@
         const wb = XLSX.read(csvText, { type: 'string', raw: true });
         const firstSheet = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-        applyDataset(rows, `Sheet: ${ERP_SHEET_CONFIG.sheetName} (gid=0)`);
-        showStatusBanner(`Synced live ERP data from Google Sheet (${fmtNum(rows.length)} rows). Ref Date: ${formatDisplayDate(latestDatasetDateIso)}.`, 'success');
+        applyDataset(rows, `Tab: ${ERP_FEED_CONFIG.sheetName} (gid=${ERP_FEED_CONFIG.gid})`);
+        showStatusBanner(`Synced ERP data (${fmtNum(rows.length)} rows). Ref Date: ${formatDisplayDate(latestDatasetDateIso)}.`, 'success');
       } catch (err) {
         const badge = document.getElementById('datasetBadge');
         badge.textContent = 'Sync Failed • Upload File or Retry';
