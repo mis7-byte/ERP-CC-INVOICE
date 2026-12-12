@@ -529,6 +529,90 @@
       </div>
     </section>
 
+    <!-- DATE-WISE COMPARISON (COMPARE TWO SPECIFIC DATES) -->
+    <section id="dateComparisonSection" class="card-section bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-4">
+      <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Date-Wise Comparison (Date A vs. Date B)</h2>
+          <p class="text-xs text-slate-500">Compare invoices, customers, dispatched quantity, freight, and amounts between any two invoice dates (respecting active non-date filters).</p>
+        </div>
+
+        <div class="flex flex-wrap items-end gap-3 no-print">
+          <!-- Date A -->
+          <div class="flex flex-col">
+            <label for="cmpDateAText" class="text-[10px] font-bold uppercase tracking-wider text-blue-800 mb-1">Date A (DD/MM/YYYY)</label>
+            <div class="relative flex items-center">
+              <input id="cmpDateAText" type="text" placeholder="DD/MM/YYYY" maxlength="10" class="w-36 rounded-xl border border-blue-300 bg-blue-50/40 pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-800" />
+              <input id="cmpDateA" type="date" tabindex="-1" class="sr-only" />
+              <button type="button" data-picker-for="cmpDateA" title="Pick Date A" class="date-picker-btn absolute right-1.5 text-slate-500 hover:text-blue-800 p-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Date B -->
+          <div class="flex flex-col">
+            <label for="cmpDateBText" class="text-[10px] font-bold uppercase tracking-wider text-indigo-800 mb-1">Date B (DD/MM/YYYY)</label>
+            <div class="relative flex items-center">
+              <input id="cmpDateBText" type="text" placeholder="DD/MM/YYYY" maxlength="10" class="w-36 rounded-xl border border-indigo-300 bg-indigo-50/40 pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-800" />
+              <input id="cmpDateB" type="date" tabindex="-1" class="sr-only" />
+              <button type="button" data-picker-for="cmpDateB" title="Pick Date B" class="date-picker-btn absolute right-1.5 text-slate-500 hover:text-indigo-800 p-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button id="swapCmpDatesBtn" type="button" title="Swap Date A and Date B" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+            ⇄ Swap
+          </button>
+
+          <button id="exportCmpCsvBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition">
+            CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Metric Summary Comparison Table (Date A vs Date B vs Variance) -->
+      <div class="table-scroll overflow-x-auto">
+        <table class="min-w-full text-left text-xs">
+          <thead class="bg-slate-900 text-white font-semibold uppercase tracking-wider">
+            <tr>
+              <th class="py-2.5 px-3">Metric</th>
+              <th id="cmpHdrDateA" class="py-2.5 px-3 text-right">Date A (-)</th>
+              <th id="cmpHdrDateB" class="py-2.5 px-3 text-right">Date B (-)</th>
+              <th class="py-2.5 px-3 text-right">Diff (B &minus; A)</th>
+              <th class="py-2.5 px-3 text-right">% Change</th>
+            </tr>
+          </thead>
+          <tbody id="cmpSummaryTbody" class="divide-y divide-slate-100 text-slate-700 tabular-nums"></tbody>
+        </table>
+      </div>
+
+      <!-- Side-by-Side Customer Breakdown for Date A vs Date B -->
+      <div class="space-y-2 pt-1">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Customer-Wise Quantity &amp; Amount Comparison</h3>
+          <span id="cmpCustBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-200 tabular-nums">0</span>
+        </div>
+        <div class="table-scroll overflow-x-auto max-h-80">
+          <table class="min-w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider sticky top-0 z-10">
+              <tr>
+                <th class="py-2 px-3">CustomerName</th>
+                <th id="cmpCustQtyHdrA" class="py-2 px-3 text-right">Date A Qty</th>
+                <th id="cmpCustQtyHdrB" class="py-2 px-3 text-right">Date B Qty</th>
+                <th class="py-2 px-3 text-right">Qty Diff</th>
+                <th id="cmpCustAmtHdrA" class="py-2 px-3 text-right">Date A Total Amt</th>
+                <th id="cmpCustAmtHdrB" class="py-2 px-3 text-right">Date B Total Amt</th>
+                <th class="py-2 px-3 text-right">Amt Diff</th>
+              </tr>
+            </thead>
+            <tbody id="cmpCustomerTbody" class="divide-y divide-slate-100 text-slate-700 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <footer class="border-t border-slate-200 bg-white py-4 px-4 sm:px-8 mt-8">
@@ -616,9 +700,11 @@
         const second = parseInt(mDmy[2], 10);
         const year = parseInt(mDmy[3], 10);
 
+        // Strictly interpret DD/MM/YYYY or DD-MM-YYYY (e.g., "11/12/2026" -> Day 11, Month 12, Year 2026)
         if (first >= 1 && first <= 31 && second >= 1 && second <= 12) {
           return buildIsoFromParts(year, second, first);
         }
+        // Fallback only if first > 12 (impossible day) or second > 12 (MM/DD/YYYY)
         if (first >= 1 && first <= 12 && second >= 1 && second <= 31) {
           return buildIsoFromParts(year, first, second);
         }
@@ -817,17 +903,19 @@
     function normalizeErpRows(rawRows) {
       const normalized = [];
       rawRows.forEach((row, idx) => {
+        if (!row || typeof row !== 'object') return;
         const invoiceNo = getRowField(row, ['INVOICE NO', 'Invoice No', 'InvoiceNo', 'invoice_no']);
         const vendorName = getRowField(row, ['VENDOR NAME', 'Vendor Name', 'CustomerName', 'Customer Name', 'vendor_name']);
         const matDesc = getRowField(row, ['MATERIAL DESCRIPTION', 'Material Description', 'material_description']);
         const desc = getRowField(row, ['DESCRIPTION', 'Description', 'description']);
         const matCode = getRowField(row, ['MATERIAL CODE', 'Material Code', 'material_code'], '-');
-        const pQty = parseNum(getRowField(row, ['P QUANTITY', 'P Quantity', 'PQty', 'Qty', 'p_quantity']), 0);
-
-        if (!invoiceNo && !vendorName && !matDesc && pQty === 0) return;
-
         const invoiceDate = parseDateISO(getRowField(row, ['INVOICE DATE', 'Invoice Date', 'InvoiceDate', 'invoice_date']));
         const lrDate = parseDateISO(getRowField(row, ['LR DATE', 'LR Date', 'LrDate', 'lr_date']));
+        const pQty = parseNum(getRowField(row, ['P QUANTITY', 'P Quantity', 'PQty', 'Qty', 'p_quantity']), 0);
+        const rawAmtCheck = getRowField(row, ['AMOUNT', 'Amount', 'amount', 'TOTALAMOUNT', 'TOTAL AMOUNT', 'Total Amount'], '');
+        const amtCheck = rawAmtCheck !== '' ? parseNum(rawAmtCheck, 0) : 0;
+
+        if (!invoiceNo && !vendorName && !matDesc && !desc && pQty === 0 && amtCheck === 0) return;
         const status = (getRowField(row, ['Status', 'STATUS', 'status'], 'UNSPECIFIED') || 'UNSPECIFIED').toUpperCase();
         const voucherStatus = (getRowField(row, ['VOUCHER STATUS', 'Voucher Status', 'voucher_status'], 'UNSPECIFIED') || 'UNSPECIFIED').toUpperCase();
         const location = (getRowField(row, ['LOCATION', 'Location', 'location'], 'UNSPECIFIED') || 'UNSPECIFIED').trim();
@@ -1104,6 +1192,8 @@
       pageSize: 50
     };
 
+    let lastDateComparisonRows = [];
+
     const CROSS_FILTER_TITLES = {
       vendorName: 'Customer Name',
       category: 'Category',
@@ -1365,6 +1455,13 @@
 
       setDateField('filterFromDate', earliestDatasetDateIso);
       setDateField('filterToDate', latestDatasetDateIso);
+
+      const defaultDateB = latestDatasetDateIso;
+      const prevDates = dates.filter(d => d < defaultDateB);
+      const defaultDateA = prevDates.length ? prevDates[prevDates.length - 1] : defaultDateB;
+      setDateField('cmpDateA', defaultDateA);
+      setDateField('cmpDateB', defaultDateB);
+
       filterMs.vendor.clear();
       filterMs.transporter.clear();
       filterMs.status.clear();
@@ -2202,13 +2299,231 @@
     }
 
     // =========================================================================
-    // 9. EVENT LISTENERS & INITIALIZATION
+    // 7B. DATE-WISE COMPARISON (DATE A VS. DATE B)
+    // =========================================================================
+    function getNonDateFilteredRows() {
+      const selVendors = filterMs.vendor ? filterMs.vendor.getSelected() : [];
+      const selTransporters = filterMs.transporter ? filterMs.transporter.getSelected() : [];
+      const selStatuses = filterMs.status ? filterMs.status.getSelected() : [];
+      const selCategories = filterMs.category ? filterMs.category.getSelected() : [];
+      const selGrades = filterMs.grade ? filterMs.grade.getSelected() : [];
+      const selThicknesses = filterMs.thickness ? filterMs.thickness.getSelected() : [];
+      const selWidths = filterMs.width ? filterMs.width.getSelected() : [];
+      const selLengths = filterMs.length ? filterMs.length.getSelected() : [];
+
+      return allErpRows.filter(r => {
+        if (selVendors.length && !selVendors.includes(r.vendorName)) return false;
+        if (selTransporters.length && !selTransporters.includes(r.transporter)) return false;
+        if (selStatuses.length && !selStatuses.includes(r.status)) return false;
+        if (selCategories.length && !selCategories.includes(r.category)) return false;
+        if (selGrades.length && !selGrades.includes(r.grade)) return false;
+        if (selThicknesses.length && !selThicknesses.includes(r.thickness)) return false;
+        if (selWidths.length && !selWidths.includes(r.width)) return false;
+        if (selLengths.length && !selLengths.includes(r.length)) return false;
+        if (!matchesCrossFilters(r)) return false;
+        return true;
+      });
+    }
+
+    function summarizeDateSlice(rowsForDate) {
+      const invoices = new Set();
+      const customers = new Set();
+      const seenTripKeys = new Set();
+      let freight = 0;
+      let qty = 0;
+      let baseAmount = 0;
+      let totalAmount = 0;
+      const byCustomer = new Map();
+
+      rowsForDate.forEach(r => {
+        if (r.invoiceNo && r.invoiceNo !== '-') invoices.add(r.invoiceNo);
+        if (r.customerKey) customers.add(r.customerKey);
+
+        const basis = `${r.freightType} ${r.freightUnit}`.trim();
+        if (/\bMT\b/.test(basis)) {
+          freight += r.pQty * r.freightRate;
+        } else if (/\bTRIP\b/.test(basis)) {
+          const tripKey = `${r.invoiceNo}__${r.freightType}__${r.freightRate}`;
+          if (!seenTripKeys.has(tripKey)) {
+            seenTripKeys.add(tripKey);
+            freight += r.freightRate;
+          }
+        }
+
+        qty += r.pQty;
+        baseAmount += r.amount;
+        totalAmount += r.totalAmount;
+
+        if (!byCustomer.has(r.customerKey)) {
+          byCustomer.set(r.customerKey, {
+            customerKey: r.customerKey,
+            customerName: r.vendorName,
+            qty: 0,
+            totalAmount: 0
+          });
+        }
+        const cObj = byCustomer.get(r.customerKey);
+        cObj.qty += r.pQty;
+        cObj.totalAmount += r.totalAmount;
+      });
+
+      return {
+        invoices: invoices.size,
+        customers: customers.size,
+        lineItems: rowsForDate.length,
+        freight,
+        qty,
+        baseAmount,
+        totalAmount,
+        byCustomer
+      };
+    }
+
+    function fmtDeltaCell(valA, valB, isCurrency = false, isQty = false) {
+      const diff = valB - valA;
+      const pct = valA !== 0 ? ((diff / Math.abs(valA)) * 100) : (valB !== 0 ? 100 : 0);
+      const colorClass = diff > 0 ? 'text-emerald-700' : (diff < 0 ? 'text-rose-700' : 'text-slate-500');
+      const sign = diff > 0 ? '+' : '';
+      const diffText = isCurrency
+        ? `${diff < 0 ? '-' : sign}${fmtCurrency(Math.abs(diff))}`
+        : (isQty ? `${diff < 0 ? '-' : sign}${fmtQty(Math.abs(diff))}` : `${diff < 0 ? '-' : sign}${fmtNum(Math.abs(diff))}`);
+      const pctText = (valA === 0 && valB === 0)
+        ? '0.0%'
+        : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`;
+
+      return { diffText, pctText, colorClass };
+    }
+
+    function renderDateComparison() {
+      const isoA = document.getElementById('cmpDateA').value || parseDmyInputToISO(document.getElementById('cmpDateAText').value);
+      const isoB = document.getElementById('cmpDateB').value || parseDmyInputToISO(document.getElementById('cmpDateBText').value);
+
+      const lblA = isoA ? formatDisplayDate(isoA) : 'Date A';
+      const lblB = isoB ? formatDisplayDate(isoB) : 'Date B';
+
+      document.getElementById('cmpHdrDateA').textContent = `Date A (${lblA})`;
+      document.getElementById('cmpHdrDateB').textContent = `Date B (${lblB})`;
+      document.getElementById('cmpCustQtyHdrA').textContent = `${lblA} Qty`;
+      document.getElementById('cmpCustQtyHdrB').textContent = `${lblB} Qty`;
+      document.getElementById('cmpCustAmtHdrA').textContent = `${lblA} Amt`;
+      document.getElementById('cmpCustAmtHdrB').textContent = `${lblB} Amt`;
+
+      const baseRows = getNonDateFilteredRows();
+      const sumA = summarizeDateSlice(isoA ? baseRows.filter(r => r.invoiceDate === isoA) : []);
+      const sumB = summarizeDateSlice(isoB ? baseRows.filter(r => r.invoiceDate === isoB) : []);
+
+      const metrics = [
+        { label: 'Unique Invoices', a: sumA.invoices, b: sumB.invoices, fmt: v => fmtNum(v), cur: false, qty: false },
+        { label: 'Unique Customers', a: sumA.customers, b: sumB.customers, fmt: v => fmtNum(v), cur: false, qty: false },
+        { label: 'Line Items', a: sumA.lineItems, b: sumB.lineItems, fmt: v => fmtNum(v), cur: false, qty: false },
+        { label: 'Dispatched Qty (P Qty)', a: sumA.qty, b: sumB.qty, fmt: v => fmtQty(v), cur: false, qty: true },
+        { label: 'Freight Amount', a: sumA.freight, b: sumB.freight, fmt: v => fmtCurrency(v), cur: true, qty: false },
+        { label: 'Amount (Excl. Tax)', a: sumA.baseAmount, b: sumB.baseAmount, fmt: v => fmtCurrency(v), cur: true, qty: false },
+        { label: 'Total Amount (Incl. Tax)', a: sumA.totalAmount, b: sumB.totalAmount, fmt: v => fmtCurrency(v), cur: true, qty: false }
+      ];
+
+      document.getElementById('cmpSummaryTbody').innerHTML = metrics.map(m => {
+        const d = fmtDeltaCell(m.a, m.b, m.cur, m.qty);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(m.label)}</td>
+            <td class="py-2 px-3 text-right font-medium text-blue-950">${m.fmt(m.a)}</td>
+            <td class="py-2 px-3 text-right font-medium text-indigo-950">${m.fmt(m.b)}</td>
+            <td class="py-2 px-3 text-right font-bold ${d.colorClass}">${d.diffText}</td>
+            <td class="py-2 px-3 text-right font-bold ${d.colorClass}">${d.pctText}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const allCustKeys = new Set([...sumA.byCustomer.keys(), ...sumB.byCustomer.keys()]);
+      const custRows = [];
+      allCustKeys.forEach(k => {
+        const ca = sumA.byCustomer.get(k) || { customerName: k, qty: 0, totalAmount: 0 };
+        const cb = sumB.byCustomer.get(k) || { customerName: ca.customerName, qty: 0, totalAmount: 0 };
+        custRows.push({
+          customerName: cb.customerName || ca.customerName,
+          qtyA: ca.qty,
+          qtyB: cb.qty,
+          qtyDiff: cb.qty - ca.qty,
+          amtA: ca.totalAmount,
+          amtB: cb.totalAmount,
+          amtDiff: cb.totalAmount - ca.totalAmount
+        });
+      });
+
+      custRows.sort((x, y) => Math.max(y.qtyA, y.qtyB) - Math.max(x.qtyA, x.qtyB));
+      lastDateComparisonRows = custRows;
+      document.getElementById('cmpCustBadge').textContent = fmtNum(custRows.length);
+
+      const custTbody = document.getElementById('cmpCustomerTbody');
+      if (!custRows.length) {
+        custTbody.innerHTML = `<tr><td colspan="7" class="py-5 text-center text-slate-400">No invoices found on ${escapeHtml(lblA)} or ${escapeHtml(lblB)}.</td></tr>`;
+        return;
+      }
+
+      custTbody.innerHTML = custRows.map(c => {
+        const qDelta = fmtDeltaCell(c.qtyA, c.qtyB, false, true);
+        const aDelta = fmtDeltaCell(c.amtA, c.amtB, true, false);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(c.customerName)}</td>
+            <td class="py-2 px-3 text-right text-blue-950">${fmtQty(c.qtyA)}</td>
+            <td class="py-2 px-3 text-right text-indigo-950">${fmtQty(c.qtyB)}</td>
+            <td class="py-2 px-3 text-right font-bold ${qDelta.colorClass}">${qDelta.diffText}</td>
+            <td class="py-2 px-3 text-right text-blue-950">${fmtCurrency(c.amtA)}</td>
+            <td class="py-2 px-3 text-right text-indigo-950">${fmtCurrency(c.amtB)}</td>
+            <td class="py-2 px-3 text-right font-bold ${aDelta.colorClass}">${aDelta.diffText}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDashboard() {
+      renderCrossFilterBar();
+      const filtered = getFilteredRows();
+      renderKPIs(filtered);
+      renderCharts(filtered);
+      renderRetentionAndFrequencyTables(filtered);
+      renderLineItemsTable(filtered);
+      renderDateComparison();
+    }
+
+    // =========================================================================
+    // 8. DATA LOADING (ERP TAB WITH GID=0 FALLBACK & FILE UPLOAD)
     // =========================================================================
     initMultiSelectFilters();
     wireTableSorting();
 
     bindDateField('filterFromDate', renderDashboard);
     bindDateField('filterToDate', renderDashboard);
+    bindDateField('cmpDateA', renderDateComparison);
+    bindDateField('cmpDateB', renderDateComparison);
+
+    document.getElementById('swapCmpDatesBtn').addEventListener('click', () => {
+      const isoA = document.getElementById('cmpDateA').value || parseDmyInputToISO(document.getElementById('cmpDateAText').value);
+      const isoB = document.getElementById('cmpDateB').value || parseDmyInputToISO(document.getElementById('cmpDateBText').value);
+      setDateField('cmpDateA', isoB);
+      setDateField('cmpDateB', isoA);
+      renderDateComparison();
+    });
+
+    document.getElementById('exportCmpCsvBtn').addEventListener('click', () => {
+      const lblA = formatDisplayDate(document.getElementById('cmpDateA').value || parseDmyInputToISO(document.getElementById('cmpDateAText').value)) || 'DateA';
+      const lblB = formatDisplayDate(document.getElementById('cmpDateB').value || parseDmyInputToISO(document.getElementById('cmpDateBText').value)) || 'DateB';
+      downloadCsv(
+        `Ironmart_Date_Comparison_${lblA.replace(/\//g, '-')}_vs_${lblB.replace(/\//g, '-')}_${todayStamp()}.csv`,
+        ['CustomerName', `${lblA} Qty`, `${lblB} Qty`, 'Qty Diff', `${lblA} Total Amt`, `${lblB} Total Amt`, 'Amt Diff'],
+        lastDateComparisonRows.map(c => [
+          c.customerName,
+          c.qtyA.toFixed(3),
+          c.qtyB.toFixed(3),
+          c.qtyDiff.toFixed(3),
+          c.amtA.toFixed(2),
+          c.amtB.toFixed(2),
+          c.amtDiff.toFixed(2)
+        ])
+      );
+    });
 
     document.querySelectorAll('.period-preset-btn').forEach(btn => {
       btn.addEventListener('click', () => applyPeriodPreset(btn.getAttribute('data-preset')));
