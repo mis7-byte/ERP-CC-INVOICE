@@ -154,26 +154,40 @@
         </div>
       </div>
 
-      <!-- Secondary Filters: Voucher Status, Location, Quick Period Presets -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 no-print">
+      <!-- Bifurcated Specification Filters: Category, Grade, Thickness, Width, Length -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pt-1 no-print">
         <div class="flex flex-col">
-          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Voucher Status</label>
-          <div id="filterVoucherStatusMs" class="relative"></div>
+          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Category</label>
+          <div id="filterCategoryMs" class="relative"></div>
         </div>
 
         <div class="flex flex-col">
-          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Location</label>
-          <div id="filterLocationMs" class="relative"></div>
+          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Grade</label>
+          <div id="filterGradeMs" class="relative"></div>
         </div>
 
-        <div class="lg:col-span-2 flex flex-col justify-end">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Quick Period:</span>
-            <button type="button" data-preset="nov2026" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Nov 2026</button>
-            <button type="button" data-preset="dec2026" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Dec 2026</button>
-            <button type="button" data-preset="all" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">All Dates</button>
-          </div>
+        <div class="flex flex-col">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Thickness</label>
+          <div id="filterThicknessMs" class="relative"></div>
         </div>
+
+        <div class="flex flex-col">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Width</label>
+          <div id="filterWidthMs" class="relative"></div>
+        </div>
+
+        <div class="flex flex-col">
+          <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Length</label>
+          <div id="filterLengthMs" class="relative"></div>
+        </div>
+      </div>
+
+      <!-- Quick Period Presets Row -->
+      <div class="flex flex-wrap items-center gap-1.5 pt-1 no-print">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Quick Period:</span>
+        <button type="button" data-preset="nov2026" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Nov 2026</button>
+        <button type="button" data-preset="dec2026" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">Dec 2026</button>
+        <button type="button" data-preset="all" class="period-preset-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-950 text-slate-700 text-xs font-semibold transition">All Dates</button>
       </div>
 
       <!-- Active Cross-Filter Chips Bar -->
@@ -1321,8 +1335,11 @@
       filterMs.vendor = new MultiSelectFilter('filterVendorMs', 'All Customer Names', onFilterChange);
       filterMs.transporter = new MultiSelectFilter('filterTransporterMs', 'All Transporters', onFilterChange);
       filterMs.status = new MultiSelectFilter('filterStatusMs', 'All Statuses', onFilterChange);
-      filterMs.voucherStatus = new MultiSelectFilter('filterVoucherStatusMs', 'All Voucher Statuses', onFilterChange);
-      filterMs.location = new MultiSelectFilter('filterLocationMs', 'All Locations', onFilterChange);
+      filterMs.category = new MultiSelectFilter('filterCategoryMs', 'All Categories', onFilterChange);
+      filterMs.grade = new MultiSelectFilter('filterGradeMs', 'All Grades', onFilterChange);
+      filterMs.thickness = new MultiSelectFilter('filterThicknessMs', 'All Thicknesses', onFilterChange);
+      filterMs.width = new MultiSelectFilter('filterWidthMs', 'All Widths', onFilterChange);
+      filterMs.length = new MultiSelectFilter('filterLengthMs', 'All Lengths', onFilterChange);
     }
 
     function refreshFilterOptions() {
@@ -1333,8 +1350,11 @@
       filterMs.vendor.setOptions(uniqueSorted(r => r.vendorName));
       filterMs.transporter.setOptions(uniqueSorted(r => r.transporter));
       filterMs.status.setOptions(uniqueSorted(r => r.status));
-      filterMs.voucherStatus.setOptions(uniqueSorted(r => r.voucherStatus));
-      filterMs.location.setOptions(uniqueSorted(r => r.location));
+      filterMs.category.setOptions(uniqueSorted(r => r.category));
+      filterMs.grade.setOptions(uniqueSorted(r => r.grade));
+      filterMs.thickness.setOptions(uniqueSorted(r => r.thickness));
+      filterMs.width.setOptions(uniqueSorted(r => r.width));
+      filterMs.length.setOptions(uniqueSorted(r => r.length));
     }
 
     function resetAllFilters() {
@@ -1348,8 +1368,11 @@
       filterMs.vendor.clear();
       filterMs.transporter.clear();
       filterMs.status.clear();
-      filterMs.voucherStatus.clear();
-      filterMs.location.clear();
+      filterMs.category.clear();
+      filterMs.grade.clear();
+      filterMs.thickness.clear();
+      filterMs.width.clear();
+      filterMs.length.clear();
       activeCrossFilters.clear();
       expandedCustIntel.clear();
       linePagination.page = 1;
@@ -1367,8 +1390,11 @@
       const selVendors = filterMs.vendor ? filterMs.vendor.getSelected() : [];
       const selTransporters = filterMs.transporter ? filterMs.transporter.getSelected() : [];
       const selStatuses = filterMs.status ? filterMs.status.getSelected() : [];
-      const selVoucherStatuses = filterMs.voucherStatus ? filterMs.voucherStatus.getSelected() : [];
-      const selLocations = filterMs.location ? filterMs.location.getSelected() : [];
+      const selCategories = filterMs.category ? filterMs.category.getSelected() : [];
+      const selGrades = filterMs.grade ? filterMs.grade.getSelected() : [];
+      const selThicknesses = filterMs.thickness ? filterMs.thickness.getSelected() : [];
+      const selWidths = filterMs.width ? filterMs.width.getSelected() : [];
+      const selLengths = filterMs.length ? filterMs.length.getSelected() : [];
 
       return allErpRows.filter(r => {
         if (hasDateBound) {
@@ -1379,8 +1405,11 @@
         if (selVendors.length && !selVendors.includes(r.vendorName)) return false;
         if (selTransporters.length && !selTransporters.includes(r.transporter)) return false;
         if (selStatuses.length && !selStatuses.includes(r.status)) return false;
-        if (selVoucherStatuses.length && !selVoucherStatuses.includes(r.voucherStatus)) return false;
-        if (selLocations.length && !selLocations.includes(r.location)) return false;
+        if (selCategories.length && !selCategories.includes(r.category)) return false;
+        if (selGrades.length && !selGrades.includes(r.grade)) return false;
+        if (selThicknesses.length && !selThicknesses.includes(r.thickness)) return false;
+        if (selWidths.length && !selWidths.includes(r.width)) return false;
+        if (selLengths.length && !selLengths.includes(r.length)) return false;
         if (!matchesCrossFilters(r)) return false;
         return true;
       });
