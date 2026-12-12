@@ -582,6 +582,10 @@
       oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
     };
 
+    /**
+     * Converts raw ERP dates (ISO, DD/MM/YYYY, DD-MMM-YYYY, Excel serials, Date)
+     * into normalized YYYY-MM-DD strings.
+     */
     function parseDateToISO(raw) {
       if (raw === null || raw === undefined || raw === '') return '';
       if (typeof raw === 'number' && raw > 20000) {
@@ -785,94 +789,98 @@
     function normalizeErpRows(rawRows) {
       const normalized = [];
       rawRows.forEach((row, idx) => {
-        const invoiceNo = getRowField(row, ['INVOICE NO', 'Invoice No', 'InvoiceNo', 'invoice_no']);
-        const vendorName = getRowField(row, ['VENDOR NAME', 'Vendor Name', 'CustomerName', 'Customer Name', 'vendor_name']);
-        const matDesc = getRowField(row, ['MATERIAL DESCRIPTION', 'Material Description', 'material_description']);
-        const desc = getRowField(row, ['DESCRIPTION', 'Description', 'description']);
-        const pQty = toNumber(getRowField(row, ['P QUANTITY', 'P Quantity', 'PQty', 'Qty', 'p_quantity']), 0);
+        try {
+          const invoiceNo = getRowField(row, ['INVOICE NO', 'Invoice No', 'InvoiceNo', 'invoice_no']);
+          const vendorName = getRowField(row, ['VENDOR NAME', 'Vendor Name', 'CustomerName', 'Customer Name', 'vendor_name']);
+          const matDesc = getRowField(row, ['MATERIAL DESCRIPTION', 'Material Description', 'material_description']);
+          const desc = getRowField(row, ['DESCRIPTION', 'Description', 'description']);
+          const pQty = toNumber(getRowField(row, ['P QUANTITY', 'P Quantity', 'PQty', 'Qty', 'p_quantity']), 0);
 
-        if (!invoiceNo && !vendorName && !matDesc && pQty === 0) return;
+          if (!invoiceNo && !vendorName && !matDesc && pQty === 0) return;
 
-        const invoiceDate = parseDateToISO(getRowField(row, ['INVOICE DATE', 'Invoice Date', 'InvoiceDate', 'invoice_date']));
-        const lrDate = parseDateToISO(getRowField(row, ['LR DATE', 'LR Date', 'LrDate', 'lr_date']));
-        const status = (getRowField(row, ['Status', 'STATUS', 'status'], 'UNSPECIFIED') || 'UNSPECIFIED').toUpperCase();
-        const voucherStatus = (getRowField(row, ['VOUCHER STATUS', 'Voucher Status', 'voucher_status'], '-') || '-').toUpperCase();
-        const location = getRowField(row, ['LOCATION', 'Location', 'location'], 'Raipur') || 'Raipur';
-        const salesOrderNo = getRowField(row, ['SALES ORDER NO', 'Sales Order No', 'SalesOrderNo', 'sales_order_no'], '-') || '-';
-        const loadingAdviceNo = getRowField(row, ['LOADING ADVICE NO', 'Loading Advice No', 'loading_advice_no'], '-') || '-';
-        const customerName = (vendorName || 'UNSPECIFIED').trim();
-        const customerKey = customerName.toUpperCase().replace(/\s+/g, ' ');
-        const consignee = getRowField(row, ['CONSIGNEE', 'Consignee', 'consignee'], '-') || '-';
-        const transporter = (getRowField(row, ['TRANSPORTER', 'Transporter', 'transporter'], 'UNSPECIFIED') || 'UNSPECIFIED').toUpperCase();
-        const vehicleNo = (getRowField(row, ['VEHICLE NO', 'Vehicle No', 'vehicle_no'], '-') || '-').toUpperCase();
-        const lrNo = getRowField(row, ['LR NO', 'LR No', 'lr_no'], '-') || '-';
+          const invoiceDate = parseDateToISO(getRowField(row, ['INVOICE DATE', 'Invoice Date', 'InvoiceDate', 'invoice_date']));
+          const lrDate = parseDateToISO(getRowField(row, ['LR DATE', 'LR Date', 'LrDate', 'lr_date']));
+          const status = (getRowField(row, ['Status', 'STATUS', 'status'], 'UNSPECIFIED') || 'UNSPECIFIED').toUpperCase();
+          const voucherStatus = (getRowField(row, ['VOUCHER STATUS', 'Voucher Status', 'voucher_status'], '-') || '-').toUpperCase();
+          const location = getRowField(row, ['LOCATION', 'Location', 'location'], 'Raipur') || 'Raipur';
+          const salesOrderNo = getRowField(row, ['SALES ORDER NO', 'Sales Order No', 'SalesOrderNo', 'sales_order_no'], '-') || '-';
+          const loadingAdviceNo = getRowField(row, ['LOADING ADVICE NO', 'Loading Advice No', 'loading_advice_no'], '-') || '-';
+          const customerName = (vendorName || 'UNSPECIFIED').trim();
+          const customerKey = customerName.toUpperCase().replace(/\s+/g, ' ');
+          const consignee = getRowField(row, ['CONSIGNEE', 'Consignee', 'consignee'], '-') || '-';
+          const transporter = (getRowField(row, ['TRANSPORTER', 'Transporter', 'transporter'], 'UNSPECIFIED') || 'UNSPECIFIED').toUpperCase();
+          const vehicleNo = (getRowField(row, ['VEHICLE NO', 'Vehicle No', 'vehicle_no'], '-') || '-').toUpperCase();
+          const lrNo = getRowField(row, ['LR NO', 'LR No', 'lr_no'], '-') || '-';
 
-        const freightType = (getRowField(row, ['FREIGHT TYPE', 'Freight Type', 'freight_type'], '') || '').toUpperCase().trim();
-        const freightRate = toNumber(getRowField(row, ['FREIGHT RATE', 'Freight Rate', 'freight_rate']), 0);
-        const freightUnit = (getRowField(row, ['FREIGHT UNIT', 'Freight Unit', 'freight_unit'], '') || '').toUpperCase().trim();
+          const freightType = (getRowField(row, ['FREIGHT TYPE', 'Freight Type', 'freight_type'], '') || '').toUpperCase().trim();
+          const freightRate = toNumber(getRowField(row, ['FREIGHT RATE', 'Freight Rate', 'freight_rate']), 0);
+          const freightUnit = (getRowField(row, ['FREIGHT UNIT', 'Freight Unit', 'freight_unit'], '') || '').toUpperCase().trim();
 
-        let freightAmount = 0;
-        if (freightType.includes('MT')) {
-          freightAmount = pQty * freightRate;
-        } else if (freightType.includes('TRIP')) {
-          freightAmount = freightRate;
+          let freightAmount = 0;
+          if (freightType.includes('MT')) {
+            freightAmount = pQty * freightRate;
+          } else if (freightType.includes('TRIP')) {
+            freightAmount = freightRate;
+          }
+
+          const rate = toNumber(getRowField(row, ['RATE', 'Rate', 'rate']), 0);
+          const rawAmt = getRowField(row, ['AMOUNT', 'Amount', 'amount'], '');
+          const amount = rawAmt !== '' ? toNumber(rawAmt, 0) : (pQty * rate);
+
+          const cgst = toNumber(getRowField(row, ['CGST', 'Cgst', 'cgst']), 0);
+          const sgst = toNumber(getRowField(row, ['SGST', 'Sgst', 'sgst']), 0);
+          const igst = toNumber(getRowField(row, ['IGST', 'Igst', 'igst']), 0);
+          const tcs = toNumber(getRowField(row, ['TCS', 'Tcs', 'tcs']), 0);
+          const otherAmount = toNumber(getRowField(row, ['OTHERAMOUNT', 'OTHER AMOUNT', 'Other Amount', 'other_amount']), 0);
+
+          const rawTotal = getRowField(row, ['TOTALAMOUNT', 'TOTAL AMOUNT', 'Total Amount', 'total_amount'], '');
+          const totalAmount = rawTotal !== '' ? toNumber(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
+
+          const bifurcated = bifurcateMaterialDescription(matDesc, desc);
+
+          normalized.push({
+            rowId: idx + 1,
+            status,
+            voucherStatus,
+            location,
+            invoiceNo: invoiceNo || `ROW-${idx + 1}`,
+            invoiceDate,
+            salesOrderNo,
+            loadingAdviceNo,
+            vendorName: customerName,
+            customerKey,
+            consignee,
+            transporter,
+            vehicleNo,
+            lrNo,
+            lrDate,
+            freightType,
+            freightRate,
+            freightUnit,
+            freightAmount,
+            materialCode: getRowField(row, ['MATERIAL CODE', 'Material Code', 'material_code'], '-') || '-',
+            materialDescription: matDesc || '-',
+            description: desc || '-',
+            pUom: getRowField(row, ['P UOM', 'P Uom', 'p_uom'], 'MT') || 'MT',
+            pQty,
+            rate,
+            amount,
+            cgst,
+            sgst,
+            igst,
+            tcs,
+            otherAmount,
+            totalAmount,
+            raisedBy: getRowField(row, ['USER (RAISED BY)', 'User (Raised By)', 'Raised By'], '-') || '-',
+            category: bifurcated.category,
+            grade: bifurcated.grade,
+            thickness: bifurcated.thickness,
+            width: bifurcated.width,
+            length: bifurcated.length
+          });
+        } catch (rowErr) {
+          console.warn(`Skipped row ${idx + 1} due to normalization error:`, rowErr);
         }
-
-        const rate = toNumber(getRowField(row, ['RATE', 'Rate', 'rate']), 0);
-        const rawAmt = getRowField(row, ['AMOUNT', 'Amount', 'amount'], '');
-        const amount = rawAmt !== '' ? toNumber(rawAmt, 0) : (pQty * rate);
-
-        const cgst = toNumber(getRowField(row, ['CGST', 'Cgst', 'cgst']), 0);
-        const sgst = toNumber(getRowField(row, ['SGST', 'Sgst', 'sgst']), 0);
-        const igst = toNumber(getRowField(row, ['IGST', 'Igst', 'igst']), 0);
-        const tcs = toNumber(getRowField(row, ['TCS', 'Tcs', 'tcs']), 0);
-        const otherAmount = toNumber(getRowField(row, ['OTHERAMOUNT', 'OTHER AMOUNT', 'Other Amount', 'other_amount']), 0);
-
-        const rawTotal = getRowField(row, ['TOTALAMOUNT', 'TOTAL AMOUNT', 'Total Amount', 'total_amount'], '');
-        const totalAmount = rawTotal !== '' ? toNumber(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
-
-        const bifurcated = bifurcateMaterialDescription(matDesc, desc);
-
-        normalized.push({
-          rowId: idx + 1,
-          status,
-          voucherStatus,
-          location,
-          invoiceNo: invoiceNo || `ROW-${idx + 1}`,
-          invoiceDate,
-          salesOrderNo,
-          loadingAdviceNo,
-          vendorName: customerName,
-          customerKey,
-          consignee,
-          transporter,
-          vehicleNo,
-          lrNo,
-          lrDate,
-          freightType,
-          freightRate,
-          freightUnit,
-          freightAmount,
-          materialCode: getRowField(row, ['MATERIAL CODE', 'Material Code', 'material_code'], '-') || '-',
-          materialDescription: matDesc || '-',
-          description: desc || '-',
-          pUom: getRowField(row, ['P UOM', 'P Uom', 'p_uom'], 'MT') || 'MT',
-          pQty,
-          rate,
-          amount,
-          cgst,
-          sgst,
-          igst,
-          tcs,
-          otherAmount,
-          totalAmount,
-          raisedBy: getRowField(row, ['USER (RAISED BY)', 'User (Raised By)', 'Raised By'], '-') || '-',
-          category: bifurcated.category,
-          grade: bifurcated.grade,
-          thickness: bifurcated.thickness,
-          width: bifurcated.width,
-          length: bifurcated.length
-        });
       });
 
       return normalized;
@@ -2166,13 +2174,17 @@
     }
 
     function renderDashboard() {
-      renderCrossFilterBar();
-      const filtered = getFilteredRows();
-      const compState = getComparisonPeriodState();
-      renderKPIs(filtered, compState);
-      renderCharts(filtered);
-      renderRetentionAndFrequencyTables(filtered);
-      renderLineItemsTable(filtered);
+      try {
+        renderCrossFilterBar();
+        const filtered = getFilteredRows();
+        const compState = getComparisonPeriodState();
+        renderKPIs(filtered, compState);
+        renderCharts(filtered);
+        renderRetentionAndFrequencyTables(filtered);
+        renderLineItemsTable(filtered);
+      } catch (err) {
+        showStatusBanner(`Dashboard render error: ${err.message}`, 'error');
+      }
     }
 
     // =========================================================================
