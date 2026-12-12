@@ -707,9 +707,9 @@
       const isRandom = /\bRANDOM\b/.test(combined);
       const isPlateOrSheet = /\b(PLATE|SHEET)\b/.test(matDesc);
 
-      // 1. Extract Category
-      const beforeTilde = matDesc.split('~')[0].trim();
-      const knownCatMatch = beforeTilde.match(/\b((?:HR|CR|GP|GC|MS|SS|IS)?\s*(?:SHEET|PLATE|COIL))\b/);
+      // 1. Extract Category while preserving full prefix before "~" (e.g., BQ PLATE, HR PLATE, CHQ PLATE)
+      const beforeTilde = matDesc.split('~')[0].replace(/\s+/g, ' ').trim();
+      const knownCatMatch = beforeTilde.match(/\b((?:HT\s+PM|CHQ|HT|PM|BQ|HARD|HR|CR|GP|GC|MS|SS|IS)?\s*(?:SHEET|PLATE|COIL))\b/);
       if (knownCatMatch) {
         category = knownCatMatch[1].replace(/\s+/g, ' ').trim();
       } else if (beforeTilde) {
@@ -837,6 +837,10 @@
           const totalAmount = rawTotal !== '' ? toNumber(rawTotal, 0) : (amount + cgst + sgst + igst + tcs + otherAmount);
 
           const bifurcated = bifurcateMaterialDescription(matDesc, desc);
+          const explicitCategory = getRowField(row, ['Category', 'CATEGORY', 'Material Category', 'MATERIAL CATEGORY']);
+          const resolvedCategory = explicitCategory
+            ? explicitCategory.toUpperCase().replace(/\s+/g, ' ').trim()
+            : bifurcated.category;
 
           normalized.push({
             rowId: idx + 1,
@@ -872,7 +876,7 @@
             otherAmount,
             totalAmount,
             raisedBy: getRowField(row, ['USER (RAISED BY)', 'User (Raised By)', 'Raised By'], '-') || '-',
-            category: bifurcated.category,
+            category: resolvedCategory,
             grade: bifurcated.grade,
             thickness: bifurcated.thickness,
             width: bifurcated.width,
