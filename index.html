@@ -59,7 +59,7 @@
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
 
-  <!-- TOP NAVIGATION & FILTER HEADER -->
+  <!-- UNFROZEN TOP NAVIGATION & FILTER HEADER (NORMAL DOCUMENT FLOW) -->
   <header class="bg-white border-b border-slate-200 shadow-2xs">
     <div class="max-w-[1800px] mx-auto px-3 sm:px-6 lg:px-8 py-3.5 space-y-3">
 
@@ -74,6 +74,9 @@
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-orange-600">Ironmart ERP &bull; Tab: ERP</span>
               <span id="datasetBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 truncate">
                 Initializing...
+              </span>
+              <span id="perfTimingBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-900 border border-blue-200 tabular-nums">
+                Load: 0.00s &bull; Render: 0.00s
               </span>
             </div>
             <h1 class="text-base sm:text-xl lg:text-2xl font-bold tracking-tight text-slate-900 truncate">
@@ -503,17 +506,23 @@
       </div>
     </section>
 
-    <!-- BIFURCATED ERP SALES INVOICE LINE ITEMS TABLE -->
+    <!-- BIFURCATED ERP SALES INVOICE LINE ITEMS TABLE (PAGINATED) -->
     <section class="card-section bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-base font-bold text-slate-900">ERP Sales Invoice Line Items (Bifurcated Specs)</h2>
-            <span id="lineItemsCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 tabular-nums">0</span>
-          </div>
-          <p class="text-xs text-slate-500">Showing parsed Category, Grade, Thickness, Width, and Length alongside ERP invoice &amp; freight metrics.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-base font-bold text-slate-900">ERP Sales Invoice Line Items (Bifurcated Specs)</h2>
+          <span id="lineItemsCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 tabular-nums">0</span>
         </div>
-        <button id="exportLineItemsCsvBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white self-start sm:self-auto no-print">CSV</button>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <div id="lineItemsPagination" class="flex items-center gap-1.5 text-xs tabular-nums">
+            <button id="liFirstPageBtn" type="button" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold disabled:opacity-40">&laquo;</button>
+            <button id="liPrevPageBtn" type="button" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold disabled:opacity-40">Prev</button>
+            <span id="liPageInfo" class="px-2 py-1 font-semibold text-slate-700">Page 1 of 1</span>
+            <button id="liNextPageBtn" type="button" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold disabled:opacity-40">Next</button>
+            <button id="liLastPageBtn" type="button" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold disabled:opacity-40">&raquo;</button>
+          </div>
+          <button id="exportLineItemsCsvBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white">CSV</button>
+        </div>
       </div>
 
       <div class="table-scroll overflow-x-auto max-h-[480px]">
@@ -799,6 +808,7 @@
           if (!invoiceNo && !vendorName && !matDesc && pQty === 0) return;
 
           const invoiceDate = parseDateToISO(getRowField(row, ['INVOICE DATE', 'Invoice Date', 'InvoiceDate', 'invoice_date']));
+          const invoiceDateMs = isoToUtcMs(invoiceDate);
           const lrDate = parseDateToISO(getRowField(row, ['LR DATE', 'LR Date', 'LrDate', 'lr_date']));
           const status = (getRowField(row, ['Status', 'STATUS', 'status'], 'UNSPECIFIED') || 'UNSPECIFIED').toUpperCase();
           const voucherStatus = (getRowField(row, ['VOUCHER STATUS', 'Voucher Status', 'voucher_status'], '-') || '-').toUpperCase();
@@ -842,6 +852,18 @@
             ? explicitCategory.toUpperCase().replace(/\s+/g, ' ').trim()
             : bifurcated.category;
 
+          const explicitGrade = getRowField(row, ['Grade', 'GRADE']);
+          const resolvedGrade = explicitGrade ? explicitGrade.toUpperCase().replace(/\s+/g, '').trim() : bifurcated.grade;
+
+          const explicitThickness = getRowField(row, ['Thickness', 'THICKNESS']);
+          const resolvedThickness = explicitThickness ? explicitThickness.toUpperCase().replace(/\s+/g, '').trim() : bifurcated.thickness;
+
+          const explicitWidth = getRowField(row, ['Width', 'WIDTH']);
+          const resolvedWidth = explicitWidth ? explicitWidth.toUpperCase().trim() : bifurcated.width;
+
+          const explicitLength = getRowField(row, ['Length', 'LENGTH']);
+          const resolvedLength = explicitLength ? explicitLength.toUpperCase().trim() : bifurcated.length;
+
           normalized.push({
             rowId: idx + 1,
             status,
@@ -849,6 +871,7 @@
             location,
             invoiceNo: invoiceNo || `ROW-${idx + 1}`,
             invoiceDate,
+            invoiceDateMs,
             salesOrderNo,
             loadingAdviceNo,
             vendorName: customerName,
@@ -877,10 +900,10 @@
             totalAmount,
             raisedBy: getRowField(row, ['USER (RAISED BY)', 'User (Raised By)', 'Raised By'], '-') || '-',
             category: resolvedCategory,
-            grade: bifurcated.grade,
-            thickness: bifurcated.thickness,
-            width: bifurcated.width,
-            length: bifurcated.length
+            grade: resolvedGrade,
+            thickness: resolvedThickness,
+            width: resolvedWidth,
+            length: resolvedLength
           });
         } catch (rowErr) {
           console.warn(`Skipped row ${idx + 1} due to normalization error:`, rowErr);
@@ -982,6 +1005,16 @@
         if (this.panel) this.panel.classList.add('hidden');
       }
 
+      // Silent reset avoids redundant DOM list rebuilds and render triggers during batch Reset
+      resetSilent() {
+        this.selected.clear();
+        this.searchText = '';
+        if (this.searchEl) this.searchEl.value = '';
+        this.isOpen = false;
+        if (this.panel) this.panel.classList.add('hidden');
+        this.refreshLabel();
+      }
+
       clear() {
         this.selected.clear();
         this.refreshLabel();
@@ -1057,11 +1090,17 @@
     Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
 
     let allErpRows = [];
+    let datasetMinDateIso = '';
     let latestDatasetDateIso = '';
+    let lastLoadTimeMs = 0;
+    let lastRenderTimeMs = 0;
+    let lineItemsPage = 1;
+    const LINE_ITEMS_PAGE_SIZE = 100;
     const chartInstances = {};
     const filterMs = {};
     const expandedCustIntel = new Set();
     const activeCrossFilters = new Map();
+    const custIntelMapByKey = new Map();
 
     const CROSS_FILTER_TITLES = {
       vendorName: 'Customer Name',
@@ -1078,7 +1117,7 @@
       lowFreq: { key: 'orders60Days', dir: 'asc', rows: [] },
       desiredQty: { key: 'qty', dir: 'desc', rows: [] },
       custIntel: { key: 'qty', dir: 'desc', rows: [] },
-      lineItems: { key: 'pQty', dir: 'desc', rows: [] }
+      lineItems: { key: 'pQty', dir: 'desc', rows: [], sortedRows: [] }
     };
 
     function escapeHtml(v) {
@@ -1124,6 +1163,19 @@
 
     function hideStatusBanner() {
       document.getElementById('statusBanner').classList.add('hidden');
+    }
+
+    function updateTimingDisplay(loadMs, renderMs) {
+      const loadSec = (loadMs / 1000).toFixed(2);
+      const renderSec = (renderMs / 1000).toFixed(2);
+      const badge = document.getElementById('perfTimingBadge');
+      if (badge) {
+        badge.textContent = `Load: ${loadSec}s \u2022 Render: ${renderSec}s`;
+      }
+      const footer = document.getElementById('footerSummary');
+      if (footer && footer.dataset.baseSummary) {
+        footer.textContent = `${footer.dataset.baseSummary} • Load: ${loadSec}s • Render: ${renderSec}s`;
+      }
     }
 
     function setDateField(baseId, isoVal) {
@@ -1235,18 +1287,27 @@
       const selWidths = filterMs.width ? filterMs.width.getSelected() : [];
       const selLengths = filterMs.length ? filterMs.length.getSelected() : [];
 
+      const vendorSet = selVendors.length ? new Set(selVendors) : null;
+      const transporterSet = selTransporters.length ? new Set(selTransporters) : null;
+      const statusSet = selStatuses.length ? new Set(selStatuses) : null;
+      const categorySet = selCategories.length ? new Set(selCategories) : null;
+      const gradeSet = selGrades.length ? new Set(selGrades) : null;
+      const thicknessSet = selThicknesses.length ? new Set(selThicknesses) : null;
+      const widthSet = selWidths.length ? new Set(selWidths) : null;
+      const lengthSet = selLengths.length ? new Set(selLengths) : null;
+
       const rows = allErpRows.filter(r => {
         if ((cFrom || cTo) && !r.invoiceDate) return false;
         if (cFrom && r.invoiceDate < cFrom) return false;
         if (cTo && r.invoiceDate > cTo) return false;
-        if (selVendors.length && !selVendors.includes(r.vendorName)) return false;
-        if (selTransporters.length && !selTransporters.includes(r.transporter)) return false;
-        if (selStatuses.length && !selStatuses.includes(r.status)) return false;
-        if (selCategories.length && !selCategories.includes(r.category)) return false;
-        if (selGrades.length && !selGrades.includes(r.grade)) return false;
-        if (selThicknesses.length && !selThicknesses.includes(r.thickness)) return false;
-        if (selWidths.length && !selWidths.includes(r.width)) return false;
-        if (selLengths.length && !selLengths.includes(r.length)) return false;
+        if (vendorSet && !vendorSet.has(r.vendorName)) return false;
+        if (transporterSet && !transporterSet.has(r.transporter)) return false;
+        if (statusSet && !statusSet.has(r.status)) return false;
+        if (categorySet && !categorySet.has(r.category)) return false;
+        if (gradeSet && !gradeSet.has(r.grade)) return false;
+        if (thicknessSet && !thicknessSet.has(r.thickness)) return false;
+        if (widthSet && !widthSet.has(r.width)) return false;
+        if (lengthSet && !lengthSet.has(r.length)) return false;
         return matchesCrossFilters(r);
       });
 
@@ -1353,10 +1414,11 @@
     }
 
     function resetAllFilters() {
+      const resetStart = performance.now();
       if (!allErpRows.length) return;
-      const dates = allErpRows.map(r => r.invoiceDate).filter(Boolean).sort();
-      const minDate = dates[0] || '';
-      const maxDate = dates[dates.length - 1] || new Date().toISOString().slice(0, 10);
+
+      const minDate = datasetMinDateIso || '';
+      const maxDate = latestDatasetDateIso || new Date().toISOString().slice(0, 10);
 
       setDateField('filterFromDate', minDate);
       setDateField('filterToDate', maxDate);
@@ -1367,20 +1429,21 @@
       if (cmpCheckbox) cmpCheckbox.checked = false;
       syncComparePanelVisibility(false);
 
-      filterMs.vendor.clear();
-      filterMs.transporter.clear();
-      filterMs.status.clear();
-      filterMs.category.clear();
-      filterMs.grade.clear();
-      filterMs.thickness.clear();
-      filterMs.width.clear();
-      filterMs.length.clear();
+      // Batch all multi-select filter resets silently into a single render pass
+      Object.values(filterMs).forEach(ms => ms.resetSilent());
       activeCrossFilters.clear();
       expandedCustIntel.clear();
+      lineItemsPage = 1;
       document.getElementById('desiredQtyThresholdInput').value = '';
       document.getElementById('lowFreqMaxSelect').value = '2';
 
       renderDashboard();
+      const totalResetMs = performance.now() - resetStart;
+      updateTimingDisplay(lastLoadTimeMs, lastRenderTimeMs);
+      showStatusBanner(
+        `Filters reset in ${(totalResetMs / 1000).toFixed(2)}s (Render: ${(lastRenderTimeMs / 1000).toFixed(2)}s).`,
+        'info'
+      );
     }
 
     function getFilteredRows() {
@@ -1397,32 +1460,50 @@
       const selWidths = filterMs.width ? filterMs.width.getSelected() : [];
       const selLengths = filterMs.length ? filterMs.length.getSelected() : [];
 
+      const vendorSet = selVendors.length ? new Set(selVendors) : null;
+      const transporterSet = selTransporters.length ? new Set(selTransporters) : null;
+      const statusSet = selStatuses.length ? new Set(selStatuses) : null;
+      const categorySet = selCategories.length ? new Set(selCategories) : null;
+      const gradeSet = selGrades.length ? new Set(selGrades) : null;
+      const thicknessSet = selThicknesses.length ? new Set(selThicknesses) : null;
+      const widthSet = selWidths.length ? new Set(selWidths) : null;
+      const lengthSet = selLengths.length ? new Set(selLengths) : null;
+
       return allErpRows.filter(r => {
         if (hasDateBound) {
           if (!r.invoiceDate) return false;
           if (dF && r.invoiceDate < dF) return false;
           if (dT && r.invoiceDate > dT) return false;
         }
-        if (selVendors.length && !selVendors.includes(r.vendorName)) return false;
-        if (selTransporters.length && !selTransporters.includes(r.transporter)) return false;
-        if (selStatuses.length && !selStatuses.includes(r.status)) return false;
-        if (selCategories.length && !selCategories.includes(r.category)) return false;
-        if (selGrades.length && !selGrades.includes(r.grade)) return false;
-        if (selThicknesses.length && !selThicknesses.includes(r.thickness)) return false;
-        if (selWidths.length && !selWidths.includes(r.width)) return false;
-        if (selLengths.length && !selLengths.includes(r.length)) return false;
+        if (vendorSet && !vendorSet.has(r.vendorName)) return false;
+        if (transporterSet && !transporterSet.has(r.transporter)) return false;
+        if (statusSet && !statusSet.has(r.status)) return false;
+        if (categorySet && !categorySet.has(r.category)) return false;
+        if (gradeSet && !gradeSet.has(r.grade)) return false;
+        if (thicknessSet && !thicknessSet.has(r.thickness)) return false;
+        if (widthSet && !widthSet.has(r.width)) return false;
+        if (lengthSet && !lengthSet.has(r.length)) return false;
         return matchesCrossFilters(r);
       });
     }
 
     function computeKpiMetrics(rows) {
-      const uniqueInvoices = new Set(rows.map(r => r.invoiceNo).filter(v => v && v !== '-'));
-      const uniqueCustomers = new Set(rows.map(r => r.customerKey).filter(Boolean));
-      const uniqueTransporters = new Set(rows.map(r => r.transporter).filter(v => v && v !== 'UNSPECIFIED'));
-
+      const uniqueInvoices = new Set();
+      const uniqueCustomers = new Set();
+      const uniqueTransporters = new Set();
       const seenTripKeys = new Set();
+
       let freightTotal = 0;
-      rows.forEach(r => {
+      let dispatchedQty = 0;
+      let baseAmount = 0;
+      let totalAmount = 0;
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (r.invoiceNo && r.invoiceNo !== '-') uniqueInvoices.add(r.invoiceNo);
+        if (r.customerKey) uniqueCustomers.add(r.customerKey);
+        if (r.transporter && r.transporter !== 'UNSPECIFIED') uniqueTransporters.add(r.transporter);
+
         if (r.freightType.includes('MT')) {
           freightTotal += r.pQty * r.freightRate;
         } else if (r.freightType.includes('TRIP')) {
@@ -1432,11 +1513,11 @@
             freightTotal += r.freightRate;
           }
         }
-      });
 
-      const dispatchedQty = rows.reduce((acc, r) => acc + r.pQty, 0);
-      const baseAmount = rows.reduce((acc, r) => acc + r.amount, 0);
-      const totalAmount = rows.reduce((acc, r) => acc + r.totalAmount, 0);
+        dispatchedQty += r.pQty;
+        baseAmount += r.amount;
+        totalAmount += r.totalAmount;
+      }
 
       return {
         invoices: uniqueInvoices.size,
@@ -1536,8 +1617,10 @@
       document.getElementById('kpiBaseAmount').textContent = fmtCurrency(cur.baseAmount);
       document.getElementById('kpiTotalAmount').textContent = fmtCurrency(cur.totalAmount);
 
-      document.getElementById('footerSummary').textContent =
-        `Invoices: ${fmtNum(cur.invoices)} • Customers: ${fmtNum(cur.customers)} • Line Items: ${fmtNum(cur.lineItems)} • Qty: ${fmtQty(cur.dispatchedQty)} MT`;
+      const footerEl = document.getElementById('footerSummary');
+      const baseSummary = `Invoices: ${fmtNum(cur.invoices)} • Customers: ${fmtNum(cur.customers)} • Line Items: ${fmtNum(cur.lineItems)} • Qty: ${fmtQty(cur.dispatchedQty)} MT`;
+      footerEl.dataset.baseSummary = baseSummary;
+      footerEl.textContent = `${baseSummary} • Load: ${(lastLoadTimeMs / 1000).toFixed(2)}s • Render: ${(lastRenderTimeMs / 1000).toFixed(2)}s`;
 
       const isCmp = Boolean(compState && compState.enabled);
       const cmp = isCmp ? computeKpiMetrics(compState.rows) : cur;
@@ -1559,10 +1642,11 @@
       }
 
       const qtyMap = new Map();
-      rows.forEach(r => {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
         const k = labelExtractor(r) || 'UNSPECIFIED';
         qtyMap.set(k, (qtyMap.get(k) || 0) + r.pQty);
-      });
+      }
 
       const sorted = [...qtyMap.entries()]
         .sort((a, b) => b[1] - a[1])
@@ -1703,7 +1787,8 @@
       });
 
       const custAgg = new Map();
-      rows.forEach(r => {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
         if (!custAgg.has(r.customerKey)) {
           custAgg.set(r.customerKey, {
             customerKey: r.customerKey,
@@ -1714,6 +1799,7 @@
             invoices60Days: new Set(),
             lineItems: 0,
             lastInvoiceDate: r.invoiceDate || '-',
+            lastInvoiceDateMs: Number.isFinite(r.invoiceDateMs) ? r.invoiceDateMs : -Infinity,
             specsQty: new Map(),
             rows: []
           });
@@ -1726,18 +1812,19 @@
 
         if (r.invoiceNo && r.invoiceNo !== '-') {
           c.invoices.add(r.invoiceNo);
-          if (r.invoiceDate && isoToUtcMs(r.invoiceDate) >= sixtyDaysMs) {
+          if (Number.isFinite(r.invoiceDateMs) && r.invoiceDateMs >= sixtyDaysMs) {
             c.invoices60Days.add(r.invoiceNo);
           }
         }
 
-        if (r.invoiceDate && (c.lastInvoiceDate === '-' || r.invoiceDate > c.lastInvoiceDate)) {
+        if (Number.isFinite(r.invoiceDateMs) && r.invoiceDateMs > c.lastInvoiceDateMs) {
+          c.lastInvoiceDateMs = r.invoiceDateMs;
           c.lastInvoiceDate = r.invoiceDate;
         }
 
         const specStr = `${r.category} | ${r.grade} | ${r.thickness} | ${r.width}x${r.length}`;
         c.specsQty.set(specStr, (c.specsQty.get(specStr) || 0) + r.pQty);
-      });
+      }
 
       const lostArr = [];
       const inactiveArr = [];
@@ -1754,9 +1841,11 @@
         ? `Showing customers with Sum of Qty \u2265 ${fmtQty(desiredThreshold)}`
         : `Showing customers with Sum of Qty \u2265 0.00. Enter a threshold to filter.`;
 
+      custIntelMapByKey.clear();
+
       custAgg.forEach((c) => {
-        const lastMs = isoToUtcMs(c.lastInvoiceDate);
-        const days = Number.isFinite(lastMs) ? Math.max(0, Math.round((refMs - lastMs) / 86400000)) : 9999;
+        const hasValidDate = Number.isFinite(c.lastInvoiceDateMs);
+        const days = hasValidDate ? Math.max(0, Math.round((refMs - c.lastInvoiceDateMs) / 86400000)) : 9999;
 
         if (days > 90) {
           lostArr.push({ customerName: c.customerName, days, qty: c.qty });
@@ -1793,7 +1882,7 @@
           }
         });
 
-        intelArr.push({
+        const intelRecord = {
           customerKey: c.customerKey,
           customerName: c.customerName,
           invoiceCount: totalOrder,
@@ -1802,10 +1891,12 @@
           amountExclTax: c.amountExclTax,
           topSpecDisplay: topSpecQty > 0 ? `${topSpecName} (${fmtQty(topSpecQty)})` : '-',
           topSpecQty,
-          daysSinceLastInvoice: Number.isFinite(lastMs) ? days : null,
+          daysSinceLastInvoice: hasValidDate ? days : null,
           lastInvoiceDate: c.lastInvoiceDate,
           rows: c.rows
-        });
+        };
+        intelArr.push(intelRecord);
+        custIntelMapByKey.set(c.customerKey, intelRecord);
       });
 
       sortState.lostCust.rows = lostArr;
@@ -1900,6 +1991,88 @@
       `).join('');
     }
 
+    function buildCustomerInvoiceCardsHtml(cust) {
+      const invMap = new Map();
+      cust.rows.forEach(item => {
+        const invKey = item.invoiceNo || 'UNSPECIFIED';
+        if (!invMap.has(invKey)) {
+          invMap.set(invKey, {
+            invoiceNo: invKey,
+            invoiceDate: item.invoiceDate || '-',
+            salesOrderNo: item.salesOrderNo || '-',
+            transporter: item.transporter || '-',
+            vehicleNo: item.vehicleNo || '-',
+            status: item.status || '-',
+            qty: 0,
+            amountExclTax: 0,
+            totalAmountInclTax: 0,
+            lineItems: []
+          });
+        }
+        const inv = invMap.get(invKey);
+        inv.qty += item.pQty;
+        inv.amountExclTax += item.amount;
+        inv.totalAmountInclTax += item.totalAmount;
+        inv.lineItems.push(item);
+      });
+
+      const invoiceCardsHtml = [...invMap.values()].map(inv => {
+        const linesHtml = inv.lineItems.map((li, idx) => `
+          <div class="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 text-[11px] space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">#${idx + 1} &bull; ${escapeHtml(li.materialDescription)}</span>
+              <span class="font-extrabold text-blue-900 tabular-nums">${fmtQty(li.pQty)} ${escapeHtml(li.pUom)}</span>
+            </div>
+            <div class="text-slate-600 font-medium">
+              Cat: <span class="text-slate-900 font-semibold">${escapeHtml(li.category)}</span> |
+              Grade: <span class="text-slate-900 font-semibold">${escapeHtml(li.grade)}</span> |
+              Thick: <span class="text-slate-900 font-semibold">${escapeHtml(li.thickness)}</span> |
+              W: <span class="text-slate-900 font-semibold">${escapeHtml(li.width)}</span> |
+              L: <span class="text-slate-900 font-semibold">${escapeHtml(li.length)}</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-600 tabular-nums pt-0.5 border-t border-slate-200/60">
+              <span>Amt: ${fmtCurrency(li.amount)}</span>
+              <span class="font-semibold text-indigo-900">Total: ${fmtCurrency(li.totalAmount)}</span>
+            </div>
+          </div>
+        `).join('');
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div>
+                <span class="font-mono text-xs font-extrabold text-blue-950 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">${escapeHtml(inv.invoiceNo)}</span>
+                <span class="ml-1.5 text-xs font-semibold text-slate-600">${escapeHtml(formatDisplayDate(inv.invoiceDate))}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHtml(inv.status)}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-600">
+              <div>SO: <span class="font-semibold text-slate-800">${escapeHtml(inv.salesOrderNo)}</span></div>
+              <div>Veh: <span class="font-mono font-semibold text-slate-800">${escapeHtml(inv.vehicleNo)}</span></div>
+              <div class="col-span-2 truncate">Transporter: <span class="font-semibold text-slate-800">${escapeHtml(inv.transporter)}</span></div>
+            </div>
+            <div class="space-y-1.5">${linesHtml}</div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold tabular-nums">
+              <span class="text-emerald-800">Qty: ${fmtQty(inv.qty)}</span>
+              <span class="text-slate-700">Excl: ${fmtCurrency(inv.amountExclTax)}</span>
+              <span class="text-indigo-950">Incl: ${fmtCurrency(inv.totalAmountInclTax)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <td colspan="8" class="p-4">
+          <div class="mb-2 text-xs font-bold text-slate-700">
+            Invoice-Wise Breakdown for <span class="text-blue-950">${escapeHtml(cust.customerName)}</span> (${fmtNum(invMap.size)} Invoices)
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            ${invoiceCardsHtml}
+          </div>
+        </td>
+      `;
+    }
+
     function renderCustomerIntelTable() {
       const st = sortState.custIntel;
       const tbody = document.getElementById('customerIntelTbody');
@@ -1911,82 +2084,15 @@
         return;
       }
 
+      // Lazy expansion: only build nested invoice card HTML for rows currently expanded
       tbody.innerHTML = sorted.map(cust => {
         const isOpen = expandedCustIntel.has(cust.customerKey);
-
-        const invMap = new Map();
-        cust.rows.forEach(item => {
-          const invKey = item.invoiceNo || 'UNSPECIFIED';
-          if (!invMap.has(invKey)) {
-            invMap.set(invKey, {
-              invoiceNo: invKey,
-              invoiceDate: item.invoiceDate || '-',
-              salesOrderNo: item.salesOrderNo || '-',
-              transporter: item.transporter || '-',
-              vehicleNo: item.vehicleNo || '-',
-              status: item.status || '-',
-              qty: 0,
-              amountExclTax: 0,
-              totalAmountInclTax: 0,
-              lineItems: []
-            });
-          }
-          const inv = invMap.get(invKey);
-          inv.qty += item.pQty;
-          inv.amountExclTax += item.amount;
-          inv.totalAmountInclTax += item.totalAmount;
-          inv.lineItems.push(item);
-        });
-
-        const invoiceCardsHtml = [...invMap.values()].map(inv => {
-          const linesHtml = inv.lineItems.map((li, idx) => `
-            <div class="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 text-[11px] space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-bold text-slate-800">#${idx + 1} &bull; ${escapeHtml(li.materialDescription)}</span>
-                <span class="font-extrabold text-blue-900 tabular-nums">${fmtQty(li.pQty)} ${escapeHtml(li.pUom)}</span>
-              </div>
-              <div class="text-slate-600 font-medium">
-                Cat: <span class="text-slate-900 font-semibold">${escapeHtml(li.category)}</span> |
-                Grade: <span class="text-slate-900 font-semibold">${escapeHtml(li.grade)}</span> |
-                Thick: <span class="text-slate-900 font-semibold">${escapeHtml(li.thickness)}</span> |
-                W: <span class="text-slate-900 font-semibold">${escapeHtml(li.width)}</span> |
-                L: <span class="text-slate-900 font-semibold">${escapeHtml(li.length)}</span>
-              </div>
-              <div class="flex items-center justify-between text-slate-600 tabular-nums pt-0.5 border-t border-slate-200/60">
-                <span>Amt: ${fmtCurrency(li.amount)}</span>
-                <span class="font-semibold text-indigo-900">Total: ${fmtCurrency(li.totalAmount)}</span>
-              </div>
-            </div>
-          `).join('');
-
-          return `
-            <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs flex flex-col gap-2">
-              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                <div>
-                  <span class="font-mono text-xs font-extrabold text-blue-950 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">${escapeHtml(inv.invoiceNo)}</span>
-                  <span class="ml-1.5 text-xs font-semibold text-slate-600">${escapeHtml(formatDisplayDate(inv.invoiceDate))}</span>
-                </div>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHtml(inv.status)}</span>
-              </div>
-              <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-600">
-                <div>SO: <span class="font-semibold text-slate-800">${escapeHtml(inv.salesOrderNo)}</span></div>
-                <div>Veh: <span class="font-mono font-semibold text-slate-800">${escapeHtml(inv.vehicleNo)}</span></div>
-                <div class="col-span-2 truncate">Transporter: <span class="font-semibold text-slate-800">${escapeHtml(inv.transporter)}</span></div>
-              </div>
-              <div class="space-y-1.5">${linesHtml}</div>
-              <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold tabular-nums">
-                <span class="text-emerald-800">Qty: ${fmtQty(inv.qty)}</span>
-                <span class="text-slate-700">Excl: ${fmtCurrency(inv.amountExclTax)}</span>
-                <span class="text-indigo-950">Incl: ${fmtCurrency(inv.totalAmountInclTax)}</span>
-              </div>
-            </div>
-          `;
-        }).join('');
-
         const daysText = cust.daysSinceLastInvoice !== null ? `${fmtNum(cust.daysSinceLastInvoice)}d` : '-';
         const daysColor = cust.daysSinceLastInvoice === null
           ? 'text-slate-400'
           : (cust.daysSinceLastInvoice > 90 ? 'text-rose-700' : (cust.daysSinceLastInvoice >= 30 ? 'text-amber-700' : 'text-emerald-700'));
+
+        const detailInner = isOpen ? buildCustomerInvoiceCardsHtml(cust) : `<td colspan="8" class="p-4"></td>`;
 
         return `
           <tr class="ci-summary-row cursor-pointer hover:bg-blue-50/50 transition ${isOpen ? 'bg-blue-50/40' : ''}" data-ckey="${escapeHtml(cust.customerKey)}">
@@ -2005,14 +2111,7 @@
             <td class="py-2.5 px-3 whitespace-nowrap font-medium text-slate-800">${escapeHtml(formatDisplayDate(cust.lastInvoiceDate))}</td>
           </tr>
           <tr class="ci-detail-row bg-slate-50/90 border-l-4 border-blue-600 ${isOpen ? '' : 'hidden'}" data-cdetail="${escapeHtml(cust.customerKey)}">
-            <td colspan="8" class="p-4">
-              <div class="mb-2 text-xs font-bold text-slate-700">
-                Invoice-Wise Breakdown for <span class="text-blue-950">${escapeHtml(cust.customerName)}</span> (${fmtNum(invMap.size)} Invoices)
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                ${invoiceCardsHtml}
-              </div>
-            </td>
+            ${detailInner}
           </tr>
         `;
       }).join('');
@@ -2029,6 +2128,10 @@
             tr.classList.remove('bg-blue-50/40');
           } else {
             expandedCustIntel.add(cKey);
+            const custObj = custIntelMapByKey.get(cKey);
+            if (detailTr && custObj && detailTr.children.length === 1 && !detailTr.firstElementChild.innerHTML.trim()) {
+              detailTr.innerHTML = buildCustomerInvoiceCardsHtml(custObj);
+            }
             if (iconEl) iconEl.textContent = '−';
             if (detailTr) detailTr.classList.remove('hidden');
             tr.classList.add('bg-blue-50/40');
@@ -2037,20 +2140,35 @@
       });
     }
 
-    function renderLineItemsTable(rows) {
+    function renderLineItemsTable(rows, resetPage = false) {
+      if (resetPage) lineItemsPage = 1;
       sortState.lineItems.rows = rows;
       document.getElementById('lineItemsCountBadge').textContent = fmtNum(rows.length);
       const st = sortState.lineItems;
       const tbody = document.getElementById('lineItemsTbody');
       syncSortIndicators('lineItemsThead', st.key, st.dir);
       const sorted = [...st.rows].sort((a, b) => compareValues(a[st.key], b[st.key], st.dir));
+      st.sortedRows = sorted;
 
-      if (!sorted.length) {
+      const totalPages = Math.max(1, Math.ceil(sorted.length / LINE_ITEMS_PAGE_SIZE));
+      if (lineItemsPage > totalPages) lineItemsPage = totalPages;
+      if (lineItemsPage < 1) lineItemsPage = 1;
+
+      const startIdx = (lineItemsPage - 1) * LINE_ITEMS_PAGE_SIZE;
+      const pageRows = sorted.slice(startIdx, startIdx + LINE_ITEMS_PAGE_SIZE);
+
+      document.getElementById('liPageInfo').textContent = `Page ${fmtNum(lineItemsPage)} of ${fmtNum(totalPages)}`;
+      document.getElementById('liFirstPageBtn').disabled = lineItemsPage <= 1;
+      document.getElementById('liPrevPageBtn').disabled = lineItemsPage <= 1;
+      document.getElementById('liNextPageBtn').disabled = lineItemsPage >= totalPages;
+      document.getElementById('liLastPageBtn').disabled = lineItemsPage >= totalPages;
+
+      if (!pageRows.length) {
         tbody.innerHTML = `<tr><td colspan="14" class="py-6 text-center text-slate-400">No invoice line items match the active filters.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = sorted.map(r => `
+      tbody.innerHTML = pageRows.map(r => `
         <tr class="hover:bg-slate-50">
           <td class="py-2 px-2.5 font-mono font-semibold text-blue-950 whitespace-nowrap">${escapeHtml(r.invoiceNo)}</td>
           <td class="py-2 px-2.5 whitespace-nowrap">${escapeHtml(formatDisplayDate(r.invoiceDate))}</td>
@@ -2094,7 +2212,7 @@
               st.dir = cfg.numCols.includes(key) ? 'desc' : 'asc';
             }
             if (cfg.stateKey === 'lineItems') {
-              cfg.renderFn(st.rows);
+              cfg.renderFn(st.rows, false);
             } else {
               cfg.renderFn();
             }
@@ -2106,19 +2224,31 @@
     // =========================================================================
     // 8. DATA LOADING (GOOGLE SHEET & FILE UPLOAD)
     // =========================================================================
-    function applyDataset(rawRows, sourceLabel) {
+    function applyDataset(rawRows, sourceLabel, loadDurationMs = 0) {
+      const loadStart = performance.now();
       const parsed = normalizeErpRows(rawRows);
       if (!parsed.length) {
         throw new Error(`No valid ERP rows found in "${sourceLabel}".`);
       }
       allErpRows = parsed;
 
-      const dates = allErpRows.map(r => r.invoiceDate).filter(Boolean).sort();
-      latestDatasetDateIso = dates[dates.length - 1] || new Date().toISOString().slice(0, 10);
+      let minIso = '';
+      let maxIso = '';
+      const uniqueInvSet = new Set();
+      for (let i = 0; i < allErpRows.length; i++) {
+        const row = allErpRows[i];
+        if (row.invoiceNo && row.invoiceNo !== '-') uniqueInvSet.add(row.invoiceNo);
+        const d = row.invoiceDate;
+        if (!d) continue;
+        if (!minIso || d < minIso) minIso = d;
+        if (!maxIso || d > maxIso) maxIso = d;
+      }
+      datasetMinDateIso = minIso;
+      latestDatasetDateIso = maxIso || new Date().toISOString().slice(0, 10);
+      lastLoadTimeMs = loadDurationMs + (performance.now() - loadStart);
 
       const badge = document.getElementById('datasetBadge');
-      const uniqueInvCount = new Set(allErpRows.map(r => r.invoiceNo)).size;
-      badge.textContent = `${sourceLabel} • ${fmtNum(uniqueInvCount)} Invoices • ${fmtNum(allErpRows.length)} Items`;
+      badge.textContent = `${sourceLabel} • ${fmtNum(uniqueInvSet.size)} Invoices • ${fmtNum(allErpRows.length)} Items`;
       badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200 truncate';
 
       refreshFilterOptions();
@@ -2128,6 +2258,7 @@
     async function loadErpGoogleSheet() {
       const spinner = document.getElementById('syncSpinner');
       if (spinner) spinner.classList.add('animate-spin');
+      const fetchStart = performance.now();
 
       try {
         const url = `${ERP_SHEET_CONFIG.getCsvUrl()}&_ts=${Date.now()}`;
@@ -2142,8 +2273,12 @@
         const wb = XLSX.read(csvText, { type: 'string', raw: true });
         const firstSheet = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
-        applyDataset(rows, `gid=${ERP_SHEET_CONFIG.gid}`);
-        showStatusBanner(`Loaded live data from Google Sheet (gid=${ERP_SHEET_CONFIG.gid}, ${fmtNum(rows.length)} rows).`, 'success');
+        const fetchElapsed = performance.now() - fetchStart;
+        applyDataset(rows, `gid=${ERP_SHEET_CONFIG.gid}`, fetchElapsed);
+        showStatusBanner(
+          `Loaded ${fmtNum(rows.length)} rows in ${(lastLoadTimeMs / 1000).toFixed(2)}s • Rendered in ${(lastRenderTimeMs / 1000).toFixed(2)}s.`,
+          'success'
+        );
       } catch (err) {
         showStatusBanner(`${err.message} Upload your CSV/XLSX file or click "Sync ERP Sheet" to retry.`, 'error');
       } finally {
@@ -2153,6 +2288,7 @@
 
     function handleUploadedFile(file) {
       if (!file) return;
+      const uploadStart = performance.now();
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
@@ -2160,16 +2296,19 @@
             const text = new TextDecoder().decode(new Uint8Array(e.target.result));
             const jsonData = JSON.parse(text);
             const arr = Array.isArray(jsonData) ? jsonData : (jsonData.rows || []);
-            applyDataset(arr, file.name);
+            applyDataset(arr, file.name, performance.now() - uploadStart);
           } else {
             const data = new Uint8Array(e.target.result);
             const wb = XLSX.read(data, { type: 'array', cellDates: false });
             const targetSheetName = wb.SheetNames[0];
             const rows = XLSX.utils.sheet_to_json(wb.Sheets[targetSheetName], { defval: '' });
-            applyDataset(rows, `${file.name} (${targetSheetName})`);
+            applyDataset(rows, `${file.name} (${targetSheetName})`, performance.now() - uploadStart);
           }
           document.getElementById('uploadedFileName').textContent = file.name;
-          showStatusBanner(`Successfully loaded "${file.name}".`, 'success');
+          showStatusBanner(
+            `Loaded "${file.name}" in ${(lastLoadTimeMs / 1000).toFixed(2)}s • Rendered in ${(lastRenderTimeMs / 1000).toFixed(2)}s.`,
+            'success'
+          );
         } catch (err) {
           showStatusBanner(`Failed to parse file: ${err.message}`, 'error');
         }
@@ -2178,6 +2317,7 @@
     }
 
     function renderDashboard() {
+      const renderStart = performance.now();
       try {
         renderCrossFilterBar();
         const filtered = getFilteredRows();
@@ -2185,8 +2325,12 @@
         renderKPIs(filtered, compState);
         renderCharts(filtered);
         renderRetentionAndFrequencyTables(filtered);
-        renderLineItemsTable(filtered);
+        renderLineItemsTable(filtered, true);
+        lastRenderTimeMs = performance.now() - renderStart;
+        updateTimingDisplay(lastLoadTimeMs, lastRenderTimeMs);
       } catch (err) {
+        lastRenderTimeMs = performance.now() - renderStart;
+        updateTimingDisplay(lastLoadTimeMs, lastRenderTimeMs);
         showStatusBanner(`Dashboard render error: ${err.message}`, 'error');
       }
     }
@@ -2235,6 +2379,25 @@
 
     document.getElementById('lowFreqMaxSelect').addEventListener('change', () => renderRetentionAndFrequencyTables(getFilteredRows()));
     document.getElementById('desiredQtyThresholdInput').addEventListener('input', () => renderRetentionAndFrequencyTables(getFilteredRows()));
+
+    document.getElementById('liFirstPageBtn').addEventListener('click', () => {
+      lineItemsPage = 1;
+      renderLineItemsTable(sortState.lineItems.rows, false);
+    });
+    document.getElementById('liPrevPageBtn').addEventListener('click', () => {
+      lineItemsPage = Math.max(1, lineItemsPage - 1);
+      renderLineItemsTable(sortState.lineItems.rows, false);
+    });
+    document.getElementById('liNextPageBtn').addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(sortState.lineItems.rows.length / LINE_ITEMS_PAGE_SIZE));
+      lineItemsPage = Math.min(totalPages, lineItemsPage + 1);
+      renderLineItemsTable(sortState.lineItems.rows, false);
+    });
+    document.getElementById('liLastPageBtn').addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(sortState.lineItems.rows.length / LINE_ITEMS_PAGE_SIZE));
+      lineItemsPage = totalPages;
+      renderLineItemsTable(sortState.lineItems.rows, false);
+    });
 
     document.getElementById('expandAllCiBtn').addEventListener('click', () => {
       const allKeys = sortState.custIntel.rows.map(c => c.customerKey);
